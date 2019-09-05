@@ -877,6 +877,7 @@ noinline int __filemap_add_folio(struct address_space *mapping,
 	int huge = folio_test_hugetlb(folio);
 	struct mem_cgroup *memcg;
 	int error;
+	long nr = 1;
 
 	VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);
 	VM_BUG_ON_FOLIO(folio_test_swapbacked(folio), folio);
@@ -888,12 +889,14 @@ noinline int __filemap_add_folio(struct address_space *mapping,
 		if (error)
 			return error;
 		VM_BUG_ON_FOLIO(index & (folio_nr_pages(folio) - 1), folio);
+		xas_set_order(&xas, index, folio_order(folio));
+		nr = folio_nr_pages(folio);
 	}
 
-	folio_get(folio);
-	folio->mapping = mapping;
-	folio->index = index;
 	gfp &= GFP_RECLAIM_MASK;
+	folio_ref_add(folio, nr);
+	folio->mapping = mapping;
+	folio->index = xas.xa_index;
 
 	do {
 		unsigned int order = xa_get_order(xas.xa, xas.xa_index);
@@ -917,6 +920,8 @@ noinline int __filemap_add_folio(struct address_space *mapping,
 			/* entry may have been split before we acquired lock */
 			order = xa_get_order(xas.xa, xas.xa_index);
 			if (order > folio_order(folio)) {
+				/* How to handle large swap entries? */
+				BUG_ON(shmem_mapping(mapping));
 				xas_split(&xas, old, order);
 				xas_reset(&xas);
 			}
@@ -928,11 +933,15 @@ noinline int __filemap_add_folio(struct address_space *mapping,
 
 		if (old)
 			mapping->nrexceptional--;
-		mapping->nrpages++;
+		mapping->nrpages += nr;
 
 		/* hugetlb pages do not participate in page cache accounting */
-		if (!huge)
-			__lruvec_stat_add_folio(folio, NR_FILE_PAGES);
+		if (!huge) {
+			__lruvec_stat_mod_folio(folio, NR_FILE_PAGES, nr);
+			if (folio_test_pmd_mappable(folio))
+				__lruvec_stat_mod_folio(folio,
+						NR_FILE_THPS, nr);
+		}
 unlock:
 		xas_unlock_irq(&xas);
 	} while (xas_nomem(&xas, gfp));
@@ -951,7 +960,7 @@ error:
 	/* Leave folio->index set: truncation relies upon it */
 	if (!huge)
 		mem_cgroup_cancel_charge(&folio->page, memcg, false);
-	folio_put(folio);
+	folio_put_refs(folio, nr);
 	return error;
 }
 ALLOW_ERROR_INJECTION(__filemap_add_folio, ERRNO);
