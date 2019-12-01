@@ -804,7 +804,7 @@ static inline int is_page_cache_freeable(struct folio *folio)
 		1 + folio_nr_pages(folio);
 }
 
-static int may_write_to_inode(struct inode *inode, struct scan_control *sc)
+static int may_write_to_inode(struct inode *inode)
 {
 	if (current->flags & PF_SWAPWRITE)
 		return 1;
@@ -852,8 +852,7 @@ typedef enum {
  * pageout is called by shrink_page_list() for each dirty page.
  * Calls ->writepage().
  */
-static pageout_t pageout(struct folio *folio, struct address_space *mapping,
-			 struct scan_control *sc)
+static pageout_t pageout(struct folio *folio, struct address_space *mapping)
 {
 	/*
 	 * If the folio is dirty, only perform writeback if that write
@@ -889,7 +888,7 @@ static pageout_t pageout(struct folio *folio, struct address_space *mapping,
 	}
 	if (mapping->a_ops->writepage == NULL)
 		return PAGE_ACTIVATE;
-	if (!may_write_to_inode(mapping->host, sc))
+	if (!may_write_to_inode(mapping->host))
 		return PAGE_KEEP;
 
 	if (folio_clear_dirty_for_io(folio)) {
@@ -1440,7 +1439,7 @@ static unsigned long shrink_page_list(struct list_head *page_list,
 			 * starts and then write it out here.
 			 */
 			try_to_unmap_flush_dirty();
-			switch (pageout(folio, mapping, sc)) {
+			switch (pageout(folio, mapping)) {
 			case PAGE_KEEP:
 				goto keep_locked;
 			case PAGE_ACTIVATE:
