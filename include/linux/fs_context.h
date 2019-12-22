@@ -217,6 +217,7 @@ void logfc(struct fs_context *fc, const char *fmt, ...);
  * enabled the facility.
  */
 #define errorf(fc, fmt, ...) ({ logfc(fc, "e "fmt, ## __VA_ARGS__); })
+#define errorfc(fc, fmt, ...) errorf(fc, fmt, ## __VA_ARGS__)
 
 /**
  * invalf - Store supplementary invalid argument error message
