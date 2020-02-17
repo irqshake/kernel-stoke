@@ -48,3 +48,4 @@ Documentation for filesystem implementations.
    :maxdepth: 2
 
    virtiofs
+   erofs
