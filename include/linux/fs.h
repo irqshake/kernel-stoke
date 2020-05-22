@@ -292,6 +292,7 @@ enum positive_aop_returns {
  * oh the beauties of C type declarations.
  */
 struct page;
+struct wait_page_queue;
 struct address_space;
 struct writeback_control;
 struct readahead_control;
@@ -338,7 +339,10 @@ struct kiocb {
 	int			ki_flags;
 	u16			ki_hint;
 	u16			ki_ioprio; /* See linux/ioprio.h */
-	unsigned int		ki_cookie; /* for ->iopoll */
+	union {
+		unsigned int		ki_cookie; /* for ->iopoll */
+		struct wait_page_queue	*ki_waitq; /* for async buffered IO */
+	};
 
 	randomized_struct_fields_end
 };
