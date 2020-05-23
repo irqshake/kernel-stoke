@@ -5206,7 +5206,7 @@ static int _ext4_fiemap(struct inode *inode,
 				    struct fiemap_extent_info *))
 {
 	ext4_lblk_t start_blk;
-	u32 ext4_fiemap_flags = FIEMAP_FLAG_SYNC|FIEMAP_FLAG_XATTR;
+	u32 ext4_fiemap_flags = FIEMAP_FLAG_XATTR;
 
 	int error = 0;
 
@@ -5234,7 +5234,7 @@ static int _ext4_fiemap(struct inode *inode,
 			ext4_get_block);
 
 	if (fill == ext4_fill_es_cache_info)
-		ext4_fiemap_flags &= FIEMAP_FLAG_XATTR;
+		ext4_fiemap_flags = 0;
 	error = fiemap_prep(inode, fieinfo, start, &len, ext4_fiemap_flags);
 	if (error)
 		return error;
