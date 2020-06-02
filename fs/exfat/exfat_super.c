@@ -1659,12 +1659,9 @@ static int exfat_readpage(struct file *file, struct page *page)
 	return ret;
 }
 
-static int exfat_readpages(struct file *file, struct address_space *mapping,
-				   struct list_head *pages, unsigned nr_pages)
+static void exfat_readahead(struct readahead_control *rac)
 {
-	int ret;
-	ret =  mpage_readpages(mapping, pages, nr_pages, exfat_get_block);
-	return ret;
+	mpage_readahead(rac, exfat_get_block);
 }
 
 static int exfat_writepage(struct page *page, struct writeback_control *wbc)
@@ -1845,7 +1842,7 @@ static sector_t _exfat_bmap(struct address_space *mapping, sector_t block)
 
 const struct address_space_operations exfat_aops = {
 	.readpage    = exfat_readpage,
-	.readpages   = exfat_readpages,
+	.readahead   = exfat_readahead,
 	.writepage   = exfat_writepage,
 	.writepages  = exfat_writepages,
 #if LINUX_VERSION_CODE < KERNEL_VERSION(2,6,39)
