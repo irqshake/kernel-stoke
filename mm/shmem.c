@@ -1553,7 +1553,7 @@ static int shmem_replace_page(struct page **pagep, gfp_t gfp,
 		old = page_folio(oldpage);
 		new = page_folio(newpage);
 		mem_cgroup_migrate(old, new);
-		lru_cache_add_anon(newpage);
+		lru_cache_add(newpage);
 		*pagep = newpage;
 	}
 
@@ -1831,7 +1831,7 @@ alloc_nohuge:
 	}
 	mem_cgroup_commit_charge(page, memcg, false,
 				 PageTransHuge(page));
-	lru_cache_add_anon(page);
+	lru_cache_add(page);
 
 	spin_lock_irq(&info->lock);
 	info->alloced += compound_nr(page);
@@ -2351,7 +2351,7 @@ static int shmem_mfill_atomic_pte(struct mm_struct *dst_mm,
 	if (!pte_none(*dst_pte))
 		goto out_release_uncharge_unlock;
 
-	lru_cache_add_anon(page);
+	lru_cache_add(page);
 
 	spin_lock_irq(&info->lock);
 	info->alloced++;

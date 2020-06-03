@@ -427,25 +427,6 @@ static void __lru_cache_add(struct folio *folio)
 }
 
 /**
- * lru_cache_add_anon - add a page to the page lists
- * @page: the page to add
- */
-void lru_cache_add_anon(struct page *page)
-{
-	if (PageActive(page))
-		ClearPageActive(page);
-	__lru_cache_add(page_folio(page));
-}
-
-void lru_cache_add_file(struct page *page)
-{
-	if (PageActive(page))
-		ClearPageActive(page);
-	__lru_cache_add(page_folio(page));
-}
-EXPORT_SYMBOL(lru_cache_add_file);
-
-/**
  * folio_add_lru - Add a folio to an LRU list.
  * @folio: The folio to be added to the LRU.
  *
