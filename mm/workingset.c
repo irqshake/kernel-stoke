@@ -367,6 +367,10 @@ void workingset_refault(struct folio *folio, void *shadow)
 	/* Folio was active prior to eviction */
 	if (workingset) {
 		folio_set_workingset(folio);
+		/* XXX: Move to lru_cache_add() when it supports new vs putback */
+		spin_lock_irq(&page_pgdat(&folio->page)->lru_lock);
+		lru_note_cost(&folio->page);
+		spin_unlock_irq(&page_pgdat(&folio->page)->lru_lock);
 		mod_lruvec_state(lruvec, WORKINGSET_RESTORE, nr);
 	}
 out:
