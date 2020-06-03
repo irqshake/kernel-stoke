@@ -290,8 +290,6 @@ static void __folio_activate(struct folio *folio, struct lruvec *lruvec)
 		__count_vm_events(PGACTIVATE, nr_pages);
 		__count_memcg_events(lruvec_memcg(lruvec), PGACTIVATE,
 				     nr_pages);
-		update_page_reclaim_stat(lruvec, folio_is_file_lru(folio), 1,
-					 nr_pages);
 	}
 }
 
@@ -937,8 +935,6 @@ static void __pagevec_lru_add_fn(struct folio *folio, struct lruvec *lruvec)
 	 * put_page_testzero() has excluded any other users of the page.)
 	 */
 	if (folio_evictable(folio)) {
-		update_page_reclaim_stat(lruvec, folio_is_file_lru(folio),
-					 folio_test_active(folio), nr_pages);
 		if (was_unevictable)
 			__count_vm_events(UNEVICTABLE_PGRESCUED, nr_pages);
 	} else {
