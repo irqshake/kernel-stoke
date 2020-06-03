@@ -266,18 +266,16 @@ void folio_rotate_reclaimable(struct folio *folio)
 	}
 }
 
-void lru_note_cost(struct page *page)
+void lru_note_cost(struct lruvec *lruvec, bool file, unsigned int nr_pages)
 {
-	struct lruvec *lruvec = folio_lruvec(page_folio(page));
-
 	do {
 		unsigned long lrusize;
 
 		/* Record cost event */
-		if (page_is_file_lru(page))
-			lruvec->file_cost++;
+		if (file)
+			lruvec->file_cost += nr_pages;
 		else
-			lruvec->anon_cost++;
+			lruvec->anon_cost += nr_pages;
 
 		/*
 		 * Decay previous events
@@ -297,6 +295,12 @@ void lru_note_cost(struct page *page)
 			lruvec->anon_cost /= 2;
 		}
 	} while ((lruvec = parent_lruvec(lruvec)));
+}
+
+void lru_note_cost_page(struct page *page)
+{
+	lru_note_cost(folio_lruvec(page_folio(page)),
+		      page_is_file_lru(page), hpage_nr_pages(page));
 }
 
 static void __folio_activate(struct folio *folio, struct lruvec *lruvec)
