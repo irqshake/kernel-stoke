@@ -239,7 +239,7 @@ static int hmm_vma_do_fault(struct mm_walk *walk, unsigned long addr,
 
 	ret = handle_mm_fault(vma, addr, flags);
 	if (ret & VM_FAULT_RETRY) {
-		/* Note, handle_mm_fault did up_read(&mm->mmap_sem)) */
+		/* Note, handle_mm_fault did mmap_read_unlock(mm) */
 		return -EAGAIN;
 	}
 	if (ret & VM_FAULT_ERROR)
