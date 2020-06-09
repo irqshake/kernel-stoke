@@ -176,7 +176,7 @@ int hmm_mirror_register(struct hmm_mirror *mirror, struct mm_struct *mm)
 {
 	struct mmu_notifier *mn;
 
-	lockdep_assert_held_write(&mm->mmap_sem);
+	mmap_assert_write_locked(mm);
 
 	/* Sanity check */
 	if (!mm || !mirror || !mirror->ops)

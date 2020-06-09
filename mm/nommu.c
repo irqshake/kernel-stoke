@@ -1583,14 +1583,14 @@ void exit_mmap(struct mm_struct *mm)
 	 * Lock the mm to avoid assert complaining even though this is the only
 	 * user of the mm
 	 */
-	down_write(&mm->mmap_sem);
+	mmap_write_lock(mm);
 	for_each_vma(vmi, vma) {
 		cleanup_vma_from_mm(vma);
 		delete_vma(mm, vma);
 		cond_resched();
 	}
 	__mt_destroy(&mm->mm_mt);
-	up_write(&mm->mmap_sem);
+	mmap_write_unlock(mm);
 }
 
 int vm_brk(unsigned long addr, unsigned long len)
