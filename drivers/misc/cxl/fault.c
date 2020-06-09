@@ -298,7 +298,7 @@ static void cxl_prefault_vma(struct cxl_context *ctx, struct mm_struct *mm)
 	struct vm_area_struct *vma;
 	int rc;
 
-	down_read(&mm->mmap_sem);
+	mmap_read_lock(mm);
 	for_each_vma(vmi, vma) {
 		for (ea = vma->vm_start; ea < vma->vm_end;
 				ea = next_segment(ea, slb.vsid)) {
@@ -313,7 +313,7 @@ static void cxl_prefault_vma(struct cxl_context *ctx, struct mm_struct *mm)
 			last_esid = slb.esid;
 		}
 	}
-	up_read(&mm->mmap_sem);
+	mmap_read_unlock(mm);
 }
 
 void cxl_prefault(struct cxl_context *ctx, u64 wed)

@@ -574,10 +574,10 @@ void acct_collect(long exitcode, int group_dead)
 		VMA_ITERATOR(vmi, mm, 0);
 		struct vm_area_struct *vma;
 
-		down_read(&mm->mmap_sem);
+		mmap_read_lock(mm);
 		for_each_vma(vmi, vma)
 			vsize += vma->vm_end - vma->vm_start;
-		up_read(&mm->mmap_sem);
+		mmap_read_unlock(mm);
 	}
 
 	spin_lock_irq(&current->sighand->siglock);

@@ -2090,7 +2090,7 @@ static int unuse_mm(struct mm_struct *mm, unsigned int type,
 	int ret = 0;
 	VMA_ITERATOR(vmi, mm, 0);
 
-	down_read(&mm->mmap_sem);
+	mmap_read_lock(mm);
 	for_each_vma(vmi, vma) {
 		if (vma->anon_vma && !is_vm_hugetlb_page(vma)) {
 			ret = unuse_vma(vma, type, frontswap,
@@ -2100,7 +2100,7 @@ static int unuse_mm(struct mm_struct *mm, unsigned int type,
 		}
 		cond_resched();
 	}
-	up_read(&mm->mmap_sem);
+	mmap_read_unlock(mm);
 	return ret;
 }
 
