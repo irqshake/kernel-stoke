@@ -298,7 +298,7 @@ void *scan_call_to(void *start, size_t size, void *target)
 #include <asm/cacheflush.h>
 #include <asm-generic/fixmap.h>
 
-#include <asm/pgtable.h>
+#include <linux/pgtable.h>
 #include <asm/page.h>
 #include <asm/fixmap.h>
 

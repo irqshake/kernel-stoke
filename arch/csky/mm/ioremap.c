@@ -6,7 +6,7 @@
 #include <linux/vmalloc.h>
 #include <linux/io.h>
 
-#include <asm/pgtable.h>
+#include <linux/pgtable.h>
 
 static void __iomem *__ioremap_caller(phys_addr_t addr, size_t size,
 				      pgprot_t prot, void *caller)
