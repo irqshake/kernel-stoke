@@ -237,6 +237,7 @@ struct tcp_sock {
 		thin_lto    : 1,/* Use linear timeouts for thin streams */
 		recvmsg_inq : 1,/* Indicate # of bytes in queue upon recvmsg */
 		fast_ack_mode:1,/* ack ASAP if >1 rcv_mss received? */
+		tlp_orig_data_app_limited:1, /* app-limited before TLP rtx? */
 		repair      : 1,
 		frto        : 1;/* F-RTO (RFC5682) activated in CA_Loss */
 	u8	repair_queue;
