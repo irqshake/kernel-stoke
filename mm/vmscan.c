@@ -947,6 +947,7 @@ static int __remove_mapping(struct address_space *mapping, struct folio *folio,
 		__delete_from_swap_cache(&folio->page, swap);
 		xa_unlock_irqrestore(&mapping->i_pages, flags);
 		put_swap_page(&folio->page, swap);
+		workingset_eviction(folio, target_memcg);
 	} else {
 		void (*free_folio)(struct folio *);
 		void *shadow = NULL;
@@ -1966,6 +1967,8 @@ static unsigned noinline_for_stack move_pages_to_lru(struct lruvec *lruvec,
 				list_add(&page->lru, &pages_to_free);
 		} else {
 			nr_moved += nr_pages;
+			if (PageActive(page))
+				workingset_age_nonresident(lruvec, nr_pages);
 		}
 	}
 
