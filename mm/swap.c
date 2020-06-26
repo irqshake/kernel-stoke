@@ -430,8 +430,7 @@ void folio_mark_accessed(struct folio *folio)
 		else
 			__lru_cache_activate_folio(folio);
 		folio_clear_referenced(folio);
-		if (folio_is_file_lru(folio))
-			workingset_activation(folio);
+		workingset_activation(folio);
 	} else if (!folio_test_referenced(folio)) {
 		folio_set_referenced(folio);
 	}
