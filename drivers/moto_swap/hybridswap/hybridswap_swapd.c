@@ -727,13 +727,8 @@ unsigned int system_cur_usable_mem(void)
 	pagecache -= min(pagecache / 2, wmark_low);
 	buffers += pagecache;
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
-	reclaimable = global_node_page_state(NR_SLAB_RECLAIMABLE) +
+	reclaimable = global_node_page_state_pages(NR_SLAB_RECLAIMABLE_B) +
 		global_node_page_state(NR_KERNEL_MISC_RECLAIMABLE);
-#else
-	reclaimable = global_node_page_state(NR_SLAB_RECLAIMABLE_B) +
-		global_node_page_state(NR_KERNEL_MISC_RECLAIMABLE);
-#endif
 	buffers += reclaimable - min(reclaimable / 2, wmark_low);
 
 	if (buffers < 0)
