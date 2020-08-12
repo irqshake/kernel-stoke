@@ -6,6 +6,7 @@
  */
 
 #include <linux/memcontrol.h>
+#include <linux/mm_inline.h>
 #include <linux/writeback.h>
 #include <linux/shmem_fs.h>
 #include <linux/pagemap.h>
@@ -280,6 +281,7 @@ void *workingset_eviction(struct folio *folio, struct mem_cgroup *target_memcg)
  */
 void workingset_refault(struct folio *folio, void *shadow)
 {
+	bool file = folio_is_file_lru(folio);
 	struct mem_cgroup *eviction_memcg;
 	struct lruvec *eviction_lruvec;
 	unsigned long refault_distance;
@@ -348,7 +350,7 @@ void workingset_refault(struct folio *folio, void *shadow)
 	lruvec = mem_cgroup_lruvec(memcg, pgdat);
 
 	nr = folio_nr_pages(folio);
-	mod_lruvec_state(lruvec, WORKINGSET_REFAULT, nr);
+	mod_lruvec_state(lruvec, WORKINGSET_REFAULT_BASE + file, nr);
 
 	/*
 	 * Compare the distance to the existing workingset size. We
@@ -368,7 +370,7 @@ void workingset_refault(struct folio *folio, void *shadow)
 
 	folio_set_active(folio);
 	workingset_age_nonresident(lruvec, nr);
-	mod_lruvec_state(lruvec, WORKINGSET_ACTIVATE, nr);
+	mod_lruvec_state(lruvec, WORKINGSET_ACTIVATE_BASE + file, nr);
 
 	/* Folio was active prior to eviction */
 	if (workingset) {
@@ -377,7 +379,7 @@ void workingset_refault(struct folio *folio, void *shadow)
 		spin_lock_irq(&page_pgdat(&folio->page)->lru_lock);
 		lru_note_cost_page(&folio->page);
 		spin_unlock_irq(&page_pgdat(&folio->page)->lru_lock);
-		mod_lruvec_state(lruvec, WORKINGSET_RESTORE, nr);
+		mod_lruvec_state(lruvec, WORKINGSET_RESTORE_BASE + file, nr);
 	}
 out:
 	rcu_read_unlock();
