@@ -944,7 +944,7 @@ static int __remove_mapping(struct address_space *mapping, struct folio *folio,
 	if (folio_test_swapcache(folio)) {
 		swp_entry_t swap = folio_swap_entry(folio);
 		mem_cgroup_swapout(folio, swap);
-		__delete_from_swap_cache(&folio->page, swap);
+		__delete_from_swap_cache(&folio->page, swap, NULL);
 		xa_unlock_irqrestore(&mapping->i_pages, flags);
 		put_swap_page(&folio->page, swap);
 		workingset_eviction(folio, target_memcg);
