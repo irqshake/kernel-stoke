@@ -902,6 +902,7 @@ static int __remove_mapping(struct address_space *mapping, struct folio *folio,
 {
 	unsigned long flags;
 	int refcount;
+	void *shadow = NULL;
 
 	BUG_ON(!folio_test_locked(folio));
 	BUG_ON(mapping != folio_mapping(folio));
@@ -944,13 +945,13 @@ static int __remove_mapping(struct address_space *mapping, struct folio *folio,
 	if (folio_test_swapcache(folio)) {
 		swp_entry_t swap = folio_swap_entry(folio);
 		mem_cgroup_swapout(folio, swap);
-		__delete_from_swap_cache(&folio->page, swap, NULL);
+		if (reclaimed && !mapping_exiting(mapping))
+			shadow = workingset_eviction(folio, target_memcg);
+		__delete_from_swap_cache(&folio->page, swap, shadow);
 		xa_unlock_irqrestore(&mapping->i_pages, flags);
 		put_swap_page(&folio->page, swap);
-		workingset_eviction(folio, target_memcg);
 	} else {
 		void (*free_folio)(struct folio *);
-		void *shadow = NULL;
 
 		free_folio = mapping->a_ops->free_folio;
 		/*

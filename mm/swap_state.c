@@ -108,6 +108,20 @@ void show_swap_cache_info(void)
 	printk("Total swap = %lukB\n", total_swap_pages << (PAGE_SHIFT - 10));
 }
 
+void *get_shadow_from_swap_cache(swp_entry_t entry)
+{
+	struct address_space *address_space = swap_address_space(entry);
+	pgoff_t idx = swp_offset(entry);
+	struct page *page;
+
+	page = find_get_entry(address_space, idx);
+	if (xa_is_value(page))
+		return page;
+	if (page)
+		put_page(page);
+	return NULL;
+}
+
 /*
  * add_to_swap_cache resembles filemap_add_folio on swapper_space,
  * but sets SwapCache flag and private instead of mapping and index.
@@ -408,6 +422,7 @@ struct page *__read_swap_cache_async(swp_entry_t entry, gfp_t gfp_mask,
 {
 	struct page *found_page = NULL, *new_page = NULL;
 	struct swap_info_struct *si;
+	void *shadow = NULL;
 	int err;
 	*new_page_allocated = false;
 
@@ -465,12 +480,10 @@ struct page *__read_swap_cache_async(swp_entry_t entry, gfp_t gfp_mask,
 		__SetPageLocked(new_page);
 		__SetPageSwapBacked(new_page);
 		err = add_to_swap_cache(new_page, entry,
-					gfp_mask & GFP_RECLAIM_MASK, NULL);
+					gfp_mask & GFP_RECLAIM_MASK, &shadow);
 		if (likely(!err)) {
-			/* XXX: Move to lru_cache_add() when it supports new vs putback */
-			spin_lock_irq(&page_pgdat(new_page)->lru_lock);
-			lru_note_cost_page(new_page);
-			spin_unlock_irq(&page_pgdat(new_page)->lru_lock);
+			if (shadow)
+				workingset_refault(page_folio(new_page), shadow);
 
 			/* Initiate read into locked page */
 			SetPageWorkingset(new_page);
