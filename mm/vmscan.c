@@ -1056,8 +1056,6 @@ static enum page_references folio_check_references(struct folio *folio,
 		return PAGEREF_KEEP;
 
 	if (referenced_ptes) {
-		if (folio_test_swapbacked(folio))
-			return PAGEREF_ACTIVATE;
 		/*
 		 * All mapped folios start out with page table
 		 * references from the instantiating fault, so we need
@@ -1080,7 +1078,7 @@ static enum page_references folio_check_references(struct folio *folio,
 		/*
 		 * Activate file-backed executable folios after first usage.
 		 */
-		if (vm_flags & VM_EXEC)
+		if ((vm_flags & VM_EXEC) && !folio_test_swapbacked(folio))
 			return PAGEREF_ACTIVATE;
 
 		return PAGEREF_KEEP;
