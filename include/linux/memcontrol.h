@@ -499,7 +499,7 @@ static inline struct lruvec *folio_lruvec_relock_irq(struct folio *folio,
 		if (folio_matches_lruvec(folio, locked_lruvec))
 			return locked_lruvec;
 
-		spin_unlock_irq(&lruvec_pgdat(locked_lruvec)->lru_lock);
+		spin_unlock_irq(&locked_lruvec->lru_lock);
 	}
 
 	return folio_lruvec_lock_irq(folio);
@@ -513,8 +513,7 @@ static inline struct lruvec *folio_lruvec_relock_irqsave(struct folio *folio,
 		if (folio_matches_lruvec(folio, locked_lruvec))
 			return locked_lruvec;
 
-		spin_unlock_irqrestore(&lruvec_pgdat(locked_lruvec)->lru_lock,
-				       *flags);
+		spin_unlock_irqrestore(&locked_lruvec->lru_lock, *flags);
 	}
 
 	return folio_lruvec_lock_irqsave(folio, flags);
@@ -1002,27 +1001,27 @@ static inline struct lruvec *folio_lruvec(struct folio *folio)
 
 static inline struct lruvec *folio_lruvec_lock(struct folio *folio)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
+	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock(&pgdat->lru_lock);
-	return &pgdat->__lruvec;
+	spin_lock(&lruvec->lru_lock);
+	return lruvec;
 }
 
 static inline struct lruvec *folio_lruvec_lock_irq(struct folio *folio)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
+	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock_irq(&pgdat->lru_lock);
-	return &pgdat->__lruvec;
+	spin_lock_irq(&lruvec->lru_lock);
+	return lruvec;
 }
 
 static inline struct lruvec *folio_lruvec_lock_irqsave(struct folio *folio,
 		unsigned long *flags)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
+	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock_irqsave(&pgdat->lru_lock, *flags);
-	return &pgdat->__lruvec;
+	spin_lock_irqsave(&lruvec->lru_lock, *flags);
+	return lruvec;
 }
 
 static inline
@@ -1043,7 +1042,7 @@ static inline struct lruvec *folio_lruvec_relock_irq(struct folio *folio,
 		if (folio_matches_lruvec(folio, locked_lruvec))
 			return locked_lruvec;
 
-		spin_unlock_irq(&lruvec_pgdat(locked_lruvec)->lru_lock);
+		spin_unlock_irq(&locked_lruvec->lru_lock);
 	}
 
 	return folio_lruvec_lock_irq(folio);
@@ -1056,8 +1055,7 @@ static inline struct lruvec *folio_lruvec_relock_irqsave(struct folio *folio,
 		if (folio_matches_lruvec(folio, locked_lruvec))
 			return locked_lruvec;
 
-		spin_unlock_irqrestore(&lruvec_pgdat(locked_lruvec)->lru_lock,
-				       *flags);
+		spin_unlock_irqrestore(&locked_lruvec->lru_lock, *flags);
 	}
 
 	return folio_lruvec_lock_irqsave(folio, flags);
@@ -1335,18 +1333,18 @@ void count_memcg_event_mm(struct mm_struct *mm, enum vm_event_item idx)
 
 static inline void unlock_page_lruvec(struct lruvec *lruvec)
 {
-	spin_unlock(&lruvec_pgdat(lruvec)->lru_lock);
+	spin_unlock(&lruvec->lru_lock);
 }
 
 static inline void unlock_page_lruvec_irq(struct lruvec *lruvec)
 {
-	spin_unlock_irq(&lruvec_pgdat(lruvec)->lru_lock);
+	spin_unlock_irq(&lruvec->lru_lock);
 }
 
 static inline void unlock_page_lruvec_irqrestore(struct lruvec *lruvec,
 		unsigned long flags)
 {
-	spin_unlock_irqrestore(&lruvec_pgdat(lruvec)->lru_lock, flags);
+	spin_unlock_irqrestore(&lruvec->lru_lock, flags);
 }
 
 /* idx can be of type enum memcg_stat_item or node_stat_item */

@@ -20,6 +20,9 @@
  * Lockless page tracking & accounting
  * Unified hierarchy configuration model
  * Copyright (C) 2015 Red Hat, Inc., Johannes Weiner
+ *
+ * Per memcg lru locking
+ * Copyright (C) 2020 Alibaba, Inc, Alex Shi
  */
 
 #include <linux/page_counter.h>
@@ -1281,10 +1284,9 @@ void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio)
  */
 struct lruvec *folio_lruvec_lock(struct folio *folio)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
 	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock(&pgdat->lru_lock);
+	spin_lock(&lruvec->lru_lock);
 	lruvec_memcg_debug(lruvec, folio);
 
 	return lruvec;
@@ -1305,10 +1307,9 @@ struct lruvec *folio_lruvec_lock(struct folio *folio)
  */
 struct lruvec *folio_lruvec_lock_irq(struct folio *folio)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
 	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock_irq(&pgdat->lru_lock);
+	spin_lock_irq(&lruvec->lru_lock);
 	lruvec_memcg_debug(lruvec, folio);
 
 	return lruvec;
@@ -1331,10 +1332,9 @@ struct lruvec *folio_lruvec_lock_irq(struct folio *folio)
 struct lruvec *folio_lruvec_lock_irqsave(struct folio *folio,
 		unsigned long *flags)
 {
-	struct pglist_data *pgdat = folio_pgdat(folio);
 	struct lruvec *lruvec = folio_lruvec(folio);
 
-	spin_lock_irqsave(&pgdat->lru_lock, *flags);
+	spin_lock_irqsave(&lruvec->lru_lock, *flags);
 	lruvec_memcg_debug(lruvec, folio);
 
 	return lruvec;
@@ -2737,15 +2737,12 @@ static void cancel_charge(struct mem_cgroup *memcg, unsigned int nr_pages)
 
 static void lock_page_lru(struct page *page, int *isolated)
 {
-	pg_data_t *pgdat = page_pgdat(page);
-
-	spin_lock_irq(&pgdat->lru_lock);
-	if (PageLRU(page)) {
+	if (TestClearPageLRU(page)) {
 		struct lruvec *lruvec;
 
-		lruvec = folio_lruvec(page_folio(page));
-		ClearPageLRU(page);
+		lruvec = folio_lruvec_lock_irq(page_folio(page));
 		del_page_from_lru_list(page, lruvec, page_lru(page));
+		unlock_page_lruvec_irq(lruvec);
 		*isolated = 1;
 	} else
 		*isolated = 0;
@@ -2753,17 +2750,15 @@ static void lock_page_lru(struct page *page, int *isolated)
 
 static void unlock_page_lru(struct page *page, int isolated)
 {
-	pg_data_t *pgdat = page_pgdat(page);
-
 	if (isolated) {
 		struct lruvec *lruvec;
 
-		lruvec = folio_lruvec(page_folio(page));
+		lruvec = folio_lruvec_lock_irq(page_folio(page));
 		VM_BUG_ON_PAGE(PageLRU(page), page);
 		SetPageLRU(page);
 		add_page_to_lru_list(page, lruvec, page_lru(page));
+		unlock_page_lruvec_irq(lruvec);
 	}
-	spin_unlock_irq(&pgdat->lru_lock);
 }
 
 static void commit_charge(struct folio *folio, struct mem_cgroup *memcg,
@@ -3121,10 +3116,8 @@ void __memcg_kmem_uncharge(struct page *page, int order)
 #endif /* CONFIG_MEMCG_KMEM */
 
 #ifdef CONFIG_TRANSPARENT_HUGEPAGE
-
 /*
- * Because tail pages are not marked as "used", set it. We're under
- * pgdat->lru_lock and migration entries setup in all page mappings.
+ * Because page_memcg(head) is not set on compound tails, set it now.
  */
 void mem_cgroup_split_huge_fixup(struct page *head)
 {
