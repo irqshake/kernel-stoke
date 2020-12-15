@@ -1973,7 +1973,11 @@ static unsigned noinline_for_stack move_pages_to_lru(struct lruvec *lruvec,
 			continue;
 		}
 
-		lruvec = folio_lruvec(page_folio(page));
+		/*
+		 * All pages were isolated from the same lruvec (and isolation
+		 * inhibits memcg migration).
+		 */
+		VM_BUG_ON_PAGE(folio_lruvec(page_folio(page)) != lruvec, page);
 		lru = page_lru(page);
 		nr_pages = hpage_nr_pages(page);
 
