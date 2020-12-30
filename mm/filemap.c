@@ -1629,9 +1629,8 @@ int __folio_lock_killable(struct folio *folio)
 }
 EXPORT_SYMBOL_GPL(__folio_lock_killable);
 
-int __lock_page_async(struct page *page, struct wait_page_queue *wait)
+static int __folio_lock_async(struct folio *folio, struct wait_page_queue *wait)
 {
-	struct folio *folio = page_folio(page);
 	struct wait_queue_head *q = folio_waitqueue(folio);
 	int ret = 0;
 
@@ -2429,7 +2428,7 @@ static int filemap_update_page(struct kiocb *iocb,
 			folio_put_wait_locked(folio, TASK_KILLABLE);
 			return AOP_TRUNCATED_PAGE;
 		}
-		error = __lock_page_async(&folio->page, iocb->ki_waitq);
+		error = __folio_lock_async(folio, iocb->ki_waitq);
 		if (error)
 			return error;
 	}
