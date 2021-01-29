@@ -116,12 +116,13 @@ bl_submit_bio(struct bio *bio)
 }
 
 static struct bio *
-bl_alloc_init_bio(int npg, struct block_device *bdev, sector_t disk_sector,
-		bio_end_io_t end_io, struct parallel_io *par)
+bl_alloc_init_bio(unsigned int npg, struct block_device *bdev,
+		sector_t disk_sector, bio_end_io_t end_io,
+		struct parallel_io *par)
 {
 	struct bio *bio;
 
-	npg = min(npg, BIO_MAX_PAGES);
+	npg = bio_max_segs(npg);
 	bio = bio_alloc(GFP_NOIO, npg);
 	if (!bio && (current->flags & PF_MEMALLOC)) {
 		while (!bio && (npg /= 2))
