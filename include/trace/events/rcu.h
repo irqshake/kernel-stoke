@@ -262,6 +262,7 @@ TRACE_EVENT_RCU(rcu_exp_funnel_lock,
  *	"WakeEmptyIsDeferred": Wake rcuo kthread later, first CB to empty list.
  *	"WakeOvf": Wake rcuo kthread, CB list is huge.
  *	"WakeOvfIsDeferred": Wake rcuo kthread later, CB list is huge.
+ *	"WakeBypassIsDeferred": Wake rcuo kthread later, bypass list is contended.
  *	"WakeNot": Don't wake rcuo kthread.
  *	"WakeNotPoll": Don't wake rcuo kthread because it is polling.
  *	"DeferredWake": Carried out the "IsDeferred" wakeup.
