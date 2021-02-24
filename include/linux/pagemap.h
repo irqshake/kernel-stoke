@@ -837,7 +837,7 @@ static inline void __delete_from_page_cache(struct page *page, void *shadow)
 {
 	__filemap_remove_folio(page_folio(page), shadow);
 }
-int replace_page_cache_page(struct page *old, struct page *new, gfp_t gfp_mask);
+void replace_page_cache_page(struct page *old, struct page *new);
 void delete_from_page_cache_batch(struct address_space *mapping,
 				  struct folio_batch *fbatch);
 int try_to_release_page(struct page *page, gfp_t gfp);
