@@ -1553,6 +1553,11 @@ static char *memory_stat_format(struct mem_cgroup *memcg)
 	seq_buf_printf(&s, "file_writeback %llu\n",
 		       (u64)memcg_page_state(memcg, NR_WRITEBACK) *
 		       PAGE_SIZE);
+#ifdef CONFIG_SWAP
+	seq_buf_printf(&s, "swapcached %llu\n",
+		       (u64)memcg_page_state(memcg, NR_SWAPCACHE) *
+		       PAGE_SIZE);
+#endif
 
 	/*
 	 * TODO: We should eventually replace our own MEMCG_RSS_HUGE counter

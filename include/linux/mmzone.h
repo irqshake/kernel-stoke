@@ -259,6 +259,9 @@ enum node_stat_item {
 #ifdef CONFIG_MM_STAT_UNRECLAIMABLE_PAGES
 	NR_UNRECLAIMABLE_PAGES,
 #endif
+#ifdef CONFIG_SWAP
+	NR_SWAPCACHE,
+#endif
 	NR_VM_NODE_STAT_ITEMS
 };
 

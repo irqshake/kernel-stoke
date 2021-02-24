@@ -480,6 +480,18 @@ int folio_migrate_mapping(struct address_space *mapping,
 			__dec_node_state(oldzone->zone_pgdat, NR_SHMEM);
 			__inc_node_state(newzone->zone_pgdat, NR_SHMEM);
 		}
+#ifdef CONFIG_SWAP
+		if (folio_test_swapcache(folio)) {
+			struct lruvec *old_lruvec, *new_lruvec;
+			struct mem_cgroup *memcg;
+
+			memcg = folio_memcg(folio);
+			old_lruvec = mem_cgroup_lruvec(memcg, oldzone->zone_pgdat);
+			new_lruvec = mem_cgroup_lruvec(memcg, newzone->zone_pgdat);
+			__mod_lruvec_state(old_lruvec, NR_SWAPCACHE, -nr);
+			__mod_lruvec_state(new_lruvec, NR_SWAPCACHE, nr);
+		}
+#endif
 		if (dirty && mapping_cap_account_dirty(mapping)) {
 			__dec_node_state(oldzone->zone_pgdat, NR_FILE_DIRTY);
 			__dec_zone_state(oldzone, NR_ZONE_WRITE_PENDING);

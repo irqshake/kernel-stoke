@@ -1198,6 +1198,9 @@ const char * const vmstat_text[] = {
 #ifdef CONFIG_MM_STAT_UNRECLAIMABLE_PAGES
 	"nr_unreclaimable_pages",
 #endif
+#ifdef CONFIG_SWAP
+	"nr_swapcached",
+#endif
 
 	/* enum writeback_stat_item counters */
 	"nr_dirty_threshold",
