@@ -2037,6 +2037,14 @@ unsigned find_get_entries(struct address_space *mapping,
 		if (xa_is_value(folio)) {
 			page = (struct page *)folio;
 		} else {
+			/*
+			 * Terminate early on finding a THP, to allow the caller
+			 * to handle it all at once; but continue if this is
+			 * hugetlbfs.
+			 */
+			if (PageTransHuge(&folio->page) &&
+					!folio_test_hugetlb(folio))
+				nr_entries = ret + 1;
 			page = folio_file_page(folio, xas.xa_index);
 		}
 		indices[ret] = xas.xa_index;
