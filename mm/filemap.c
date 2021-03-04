@@ -1587,9 +1587,9 @@ int __lock_page_or_retry(struct page *page, struct mm_struct *mm,
 
 		up_read(&mm->mmap_sem);
 		if (flags & FAULT_FLAG_KILLABLE)
-			wait_on_page_locked_killable(page);
+			folio_wait_locked_killable(folio);
 		else
-			wait_on_page_locked(page);
+			folio_wait_locked(folio);
 		return 0;
 	} else {
 		if (flags & FAULT_FLAG_KILLABLE) {
