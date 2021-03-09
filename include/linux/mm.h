@@ -2664,10 +2664,6 @@ extern void filemap_map_pages(struct vm_fault *vmf,
 		pgoff_t start_pgoff, pgoff_t end_pgoff);
 extern vm_fault_t filemap_page_mkwrite(struct vm_fault *vmf);
 
-/* mm/page-writeback.c */
-int __must_check write_one_page(struct page *page);
-void task_dirty_inc(struct task_struct *tsk);
-
 /* readahead.c */
 #define VM_READAHEAD_PAGES	(SZ_512K / PAGE_SIZE)
 
