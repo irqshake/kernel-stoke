@@ -53,7 +53,7 @@ static int fscrypt_zeroout_range_inlinecrypt(const struct inode *inode,
 	int ret, err;
 
 	/* This always succeeds since __GFP_DIRECT_RECLAIM is set. */
-	bio = bio_alloc(GFP_NOFS, BIO_MAX_PAGES);
+	bio = bio_alloc(GFP_NOFS, BIO_MAX_VECS);
 
 	do {
 		bio_set_dev(bio, inode->i_sb->s_bdev);
@@ -77,7 +77,7 @@ static int fscrypt_zeroout_range_inlinecrypt(const struct inode *inode,
 			lblk += blocks_this_page;
 			pblk += blocks_this_page;
 			len -= blocks_this_page;
-		} while (++i != BIO_MAX_PAGES && len != 0 &&
+		} while (++i != BIO_MAX_VECS && len != 0 &&
 			 fscrypt_mergeable_bio(bio, inode, lblk));
 
 		err = submit_bio_wait(bio);
@@ -129,7 +129,7 @@ int fscrypt_zeroout_range(const struct inode *inode, pgoff_t lblk,
 		return fscrypt_zeroout_range_inlinecrypt(inode, lblk, pblk,
 							 len);
 
-	BUILD_BUG_ON(ARRAY_SIZE(pages) > BIO_MAX_PAGES);
+	BUILD_BUG_ON(ARRAY_SIZE(pages) > BIO_MAX_VECS);
 	nr_pages = min_t(unsigned int, ARRAY_SIZE(pages),
 			 (len + blocks_per_page - 1) >> blocks_per_page_bits);
 

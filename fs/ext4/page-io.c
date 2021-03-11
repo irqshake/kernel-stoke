@@ -365,7 +365,7 @@ static int io_submit_init_bio(struct ext4_io_submit *io,
 {
 	struct bio *bio;
 
-	bio = bio_alloc(GFP_NOIO, BIO_MAX_PAGES);
+	bio = bio_alloc(GFP_NOIO, BIO_MAX_VECS);
 	if (!bio)
 		return -ENOMEM;
 	fscrypt_set_bio_crypt_ctx_bh(bio, bh, GFP_NOIO);
