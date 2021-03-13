@@ -3014,7 +3014,7 @@ void filemap_map_pages(struct vm_fault *vmf,
 		/* Has the page moved or been split? */
 		if (unlikely(folio != xas_reload(&xas)))
 			goto skip;
-		page = find_subpage(&folio->page, xas.xa_index);
+		page = folio_file_page(folio, xas.xa_index);
 
 		if (!folio_test_uptodate(folio) || folio_test_readahead(folio))
 			goto skip;
