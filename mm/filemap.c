@@ -2268,7 +2268,7 @@ find_page:
 		}
 		if (PageReadahead(page)) {
 			page_cache_async_readahead(mapping,
-					ra, filp, page,
+					ra, filp, page_folio(page),
 					index, last_index - index);
 		}
 		if (!PageUptodate(page)) {
