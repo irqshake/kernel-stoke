@@ -1563,46 +1563,44 @@ EXPORT_SYMBOL_GPL(__folio_lock_killable);
 
 /*
  * Return values:
- * 1 - page is locked; mmap_sem is still held.
- * 0 - page is not locked.
+ * true - folio is locked; mmap_sem is still held.
+ * false - folio is not locked.
  *     mmap_sem has been released (up_read()), unless flags had both
  *     FAULT_FLAG_ALLOW_RETRY and FAULT_FLAG_RETRY_NOWAIT set, in
  *     which case mmap_sem is still held.
  *
- * If neither ALLOW_RETRY nor KILLABLE are set, will always return 1
- * with the page locked and the mmap_sem unperturbed.
+ * If neither ALLOW_RETRY nor KILLABLE are set, will always return true
+ * with the folio locked and the mmap_sem unperturbed.
  */
-int __lock_page_or_retry(struct page *page, struct mm_struct *mm,
+bool __folio_lock_or_retry(struct folio *folio, struct mm_struct *mm,
 			 unsigned int flags)
 {
-	struct folio *folio = page_folio(page);
-
 	if (flags & FAULT_FLAG_ALLOW_RETRY) {
 		/*
 		 * CAUTION! In this case, mmap_sem is not released
-		 * even though return 0.
+		 * even though return false.
 		 */
 		if (flags & FAULT_FLAG_RETRY_NOWAIT)
-			return 0;
+			return false;
 
 		up_read(&mm->mmap_sem);
 		if (flags & FAULT_FLAG_KILLABLE)
 			folio_wait_locked_killable(folio);
 		else
 			folio_wait_locked(folio);
-		return 0;
+		return false;
 	} else {
 		if (flags & FAULT_FLAG_KILLABLE) {
-			int ret;
+			bool ret;
 
 			ret = __folio_lock_killable(folio);
 			if (ret) {
 				up_read(&mm->mmap_sem);
-				return 0;
+				return false;
 			}
 		} else
 			__folio_lock(folio);
-		return 1;
+		return true;
 	}
 }
 
