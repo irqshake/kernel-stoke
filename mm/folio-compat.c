@@ -33,6 +33,12 @@ void wait_on_page_writeback(struct page *page)
 }
 EXPORT_SYMBOL_GPL(wait_on_page_writeback);
 
+int wait_on_page_writeback_killable(struct page *page)
+{
+	return folio_wait_writeback_killable(page_folio(page));
+}
+EXPORT_SYMBOL_GPL(wait_on_page_writeback_killable);
+
 void wait_for_stable_page(struct page *page)
 {
 	return folio_wait_stable(page_folio(page));
