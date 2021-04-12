@@ -1530,6 +1530,7 @@ static inline pgoff_t page_index(struct page *page)
 }
 
 bool page_mapped(struct page *page);
+bool folio_mapped(struct folio *folio);
 struct address_space *page_mapping_file(struct page *page);
 
 /*
