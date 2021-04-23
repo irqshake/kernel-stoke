@@ -2106,8 +2106,14 @@ unlock:
 put:
 		folio_put(folio);
 next:
-		if (!xa_is_value(folio) && folio_test_large(folio))
-			xas_set(&xas, folio->index + folio_nr_pages(folio));
+		if (!xa_is_value(folio) && folio_test_large(folio)) {
+			unsigned int nr_pages = folio_nr_pages(folio);
+
+			/* Final THP may cross MAX_LFS_FILESIZE on 32-bit */
+			xas_set(&xas, folio->index + nr_pages);
+			if (xas.xa_index < nr_pages)
+				break;
+		}
 	}
 	rcu_read_unlock();
 
