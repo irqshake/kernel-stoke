@@ -351,7 +351,7 @@ void activate_page(struct page *page)
 	folio_activate(page_folio(page));
 }
 
-static void __lru_cache_activate_page(struct page *page)
+static void __lru_cache_activate_folio(struct folio *folio)
 {
 	struct pagevec *pvec = &get_cpu_var(lru_add_pvec);
 	int i;
@@ -369,8 +369,8 @@ static void __lru_cache_activate_page(struct page *page)
 	for (i = pagevec_count(pvec) - 1; i >= 0; i--) {
 		struct page *pagevec_page = pvec->pages[i];
 
-		if (pagevec_page == page) {
-			SetPageActive(page);
+		if (pagevec_page == &folio->page) {
+			folio_set_active(folio);
 			break;
 		}
 	}
@@ -388,11 +388,10 @@ static void __lru_cache_activate_page(struct page *page)
  * When a newly allocated page is not yet visible, so safe for non-atomic ops,
  * __SetPageReferenced(page) may be substituted for mark_page_accessed(page).
  */
-void mark_page_accessed(struct page *page)
+void folio_mark_accessed(struct folio *folio)
 {
-	page = compound_head(page);
-	if (!PageActive(page) && !PageUnevictable(page) &&
-			PageReferenced(page)) {
+	if (!folio_test_active(folio) && !folio_test_unevictable(folio) &&
+	    folio_test_referenced(folio)) {
 
 		/*
 		 * If the page is on the LRU, queue it for activation via
@@ -400,20 +399,20 @@ void mark_page_accessed(struct page *page)
 		 * pagevec, mark it active and it'll be moved to the active
 		 * LRU on the next drain.
 		 */
-		if (PageLRU(page))
-			folio_activate(page_folio(page));
+		if (folio_test_lru(folio))
+			folio_activate(folio);
 		else
-			__lru_cache_activate_page(page);
-		ClearPageReferenced(page);
-		if (page_is_file_cache(page))
-			workingset_activation(page_folio(page));
-	} else if (!PageReferenced(page)) {
-		SetPageReferenced(page);
+			__lru_cache_activate_folio(folio);
+		folio_clear_referenced(folio);
+		if (folio_is_file_lru(folio))
+			workingset_activation(folio);
+	} else if (!folio_test_referenced(folio)) {
+		folio_set_referenced(folio);
 	}
-	if (page_is_idle(page))
-		clear_page_idle(page);
+	if (folio_test_idle(folio))
+		folio_clear_idle(folio);
 }
-EXPORT_SYMBOL(mark_page_accessed);
+EXPORT_SYMBOL(folio_mark_accessed);
 
 static void __lru_cache_add(struct page *page)
 {
