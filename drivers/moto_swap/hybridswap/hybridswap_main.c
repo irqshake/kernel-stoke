@@ -467,7 +467,7 @@ unsigned long memcg_anon_pages(struct mem_cgroup *memcg)
 		return 0;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
-	mz = mem_cgroup_nodeinfo(memcg, 0);
+	mz = memcg->nodeinfo[0];
 	if (!mz) {
 		fetch_next_memcg_break(memcg);
 		return 0;
@@ -504,7 +504,7 @@ static unsigned long memcg_inactive_anon_pages(struct mem_cgroup *memcg)
 		return 0;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
-	mz = mem_cgroup_nodeinfo(memcg, 0);
+	mz = memcg->nodeinfo[0];
 	if (!mz) {
 		fetch_next_memcg_break(memcg);
 		return 0;
