@@ -392,7 +392,7 @@ void mark_page_accessed(struct page *page)
 			__lru_cache_activate_page(page);
 		ClearPageReferenced(page);
 		if (page_is_file_cache(page))
-			workingset_activation(page);
+			workingset_activation(page_folio(page));
 	} else if (!PageReferenced(page)) {
 		SetPageReferenced(page);
 	}

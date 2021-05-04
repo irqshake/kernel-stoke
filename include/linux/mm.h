@@ -1472,6 +1472,7 @@ static inline struct mem_cgroup *folio_memcg(struct folio *folio)
 
 static inline struct mem_cgroup *folio_memcg_rcu(struct folio *folio)
 {
+	VM_BUG_ON_FOLIO(folio_test_slab(folio), folio);
 	WARN_ON_ONCE(!rcu_read_lock_held());
 	return READ_ONCE(folio->mem_cgroup);
 }
@@ -1489,11 +1490,6 @@ static inline bool PageMemcgKmem(struct page *page)
 static inline struct mem_cgroup *page_memcg(struct page *page)
 {
 	return folio_memcg(page_folio(page));
-}
-
-static inline struct mem_cgroup *page_memcg_rcu(struct page *page)
-{
-	return folio_memcg_rcu(page_folio(page));
 }
 #else
 static inline struct mem_cgroup *folio_memcg(struct folio *folio)
@@ -1519,12 +1515,6 @@ static inline bool PageMemcgKmem(struct page *page)
 
 static inline struct mem_cgroup *page_memcg(struct page *page)
 {
-	return NULL;
-}
-
-static inline struct mem_cgroup *page_memcg_rcu(struct page *page)
-{
-	WARN_ON_ONCE(!rcu_read_lock_held());
 	return NULL;
 }
 #endif
