@@ -826,6 +826,8 @@ EXPORT_SYMBOL(file_write_and_wait_range);
  */
 int replace_page_cache_page(struct page *old, struct page *new, gfp_t gfp_mask)
 {
+	struct folio *fold = page_folio(old);
+	struct folio *fnew = page_folio(new);
 	struct address_space *mapping = old->mapping;
 	void (*freepage)(struct page *) = mapping->a_ops->freepage;
 	pgoff_t offset = old->index;
@@ -854,7 +856,7 @@ int replace_page_cache_page(struct page *old, struct page *new, gfp_t gfp_mask)
 	if (PageSwapBacked(new))
 		__inc_node_page_state(new, NR_SHMEM);
 	xas_unlock_irqrestore(&xas, flags);
-	mem_cgroup_migrate(old, new);
+	mem_cgroup_migrate(fold, fnew);
 	if (freepage)
 		freepage(old);
 	put_page(old);
