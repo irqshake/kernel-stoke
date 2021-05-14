@@ -55,8 +55,10 @@ void __sync_icache_dcache(pte_t pte)
 {
 	struct folio *folio = page_folio(pte_page(pte));
 
-	if (!test_and_set_bit(PG_dcache_clean, &folio->flags))
+	if (!test_bit(PG_dcache_clean, &folio->flags)) {
 		sync_icache_aliases(folio_address(folio), folio_size(folio));
+		set_bit(PG_dcache_clean, &folio->flags);
+	}
 }
 EXPORT_SYMBOL_GPL(__sync_icache_dcache);
 
