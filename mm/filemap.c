@@ -3064,9 +3064,7 @@ void filemap_map_pages(struct vm_fault *vmf,
 			goto skip;
 		page = find_subpage(page, xas.xa_index);
 
-		if (!PageUptodate(page) ||
-				PageReadahead(page) ||
-				PageHWPoison(page))
+		if (!PageUptodate(page) || PageReadahead(page))
 			goto skip;
 		if (!trylock_page(page))
 			goto skip;
