@@ -1458,20 +1458,70 @@ static inline size_t folio_size(struct folio *folio)
 }
 
 #ifdef CONFIG_MEMCG
-static inline struct mem_cgroup *page_memcg(struct page *page)
+static inline struct mem_cgroup *__folio_memcg(struct folio *folio)
 {
-	return page->mem_cgroup;
+	VM_BUG_ON_FOLIO(folio_test_slab(folio), folio);
+
+	return folio->mem_cgroup;
 }
-static inline struct mem_cgroup *page_memcg_rcu(struct page *page)
+
+static inline struct mem_cgroup *folio_memcg(struct folio *folio)
+{
+	return __folio_memcg(folio);
+}
+
+static inline struct mem_cgroup *folio_memcg_rcu(struct folio *folio)
 {
 	WARN_ON_ONCE(!rcu_read_lock_held());
-	return READ_ONCE(page->mem_cgroup);
+	return READ_ONCE(folio->mem_cgroup);
+}
+
+static inline bool folio_memcg_kmem(struct folio *folio)
+{
+	return PageKmemcg(&folio->page);
+}
+
+static inline bool PageMemcgKmem(struct page *page)
+{
+	return folio_memcg_kmem(page_folio(page));
+}
+
+static inline struct mem_cgroup *page_memcg(struct page *page)
+{
+	return folio_memcg(page_folio(page));
+}
+
+static inline struct mem_cgroup *page_memcg_rcu(struct page *page)
+{
+	return folio_memcg_rcu(page_folio(page));
 }
 #else
+static inline struct mem_cgroup *folio_memcg(struct folio *folio)
+{
+	return NULL;
+}
+
+static inline struct mem_cgroup *folio_memcg_rcu(struct folio *folio)
+{
+	WARN_ON_ONCE(!rcu_read_lock_held());
+	return NULL;
+}
+
+static inline bool folio_memcg_kmem(struct folio *folio)
+{
+	return false;
+}
+
+static inline bool PageMemcgKmem(struct page *page)
+{
+	return false;
+}
+
 static inline struct mem_cgroup *page_memcg(struct page *page)
 {
 	return NULL;
 }
+
 static inline struct mem_cgroup *page_memcg_rcu(struct page *page)
 {
 	WARN_ON_ONCE(!rcu_read_lock_held());

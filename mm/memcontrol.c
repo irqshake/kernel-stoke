@@ -3092,7 +3092,8 @@ void __memcg_kmem_uncharge_memcg(struct mem_cgroup *memcg,
  */
 void __memcg_kmem_uncharge(struct page *page, int order)
 {
-	struct mem_cgroup *memcg = page->mem_cgroup;
+	struct folio *folio = page_folio(page);
+	struct mem_cgroup *memcg = folio_memcg(folio);
 	unsigned int nr_pages = 1 << order;
 
 	if (!memcg)
@@ -3100,11 +3101,11 @@ void __memcg_kmem_uncharge(struct page *page, int order)
 
 	VM_BUG_ON_PAGE(mem_cgroup_is_root(memcg), page);
 	__memcg_kmem_uncharge_memcg(memcg, nr_pages);
-	page->mem_cgroup = NULL;
+	folio->mem_cgroup = NULL;
 
 	/* slab pages do not have PageKmemcg flag set */
-	if (PageKmemcg(page))
-		__ClearPageKmemcg(page);
+	if (folio_memcg_kmem(folio))
+		__ClearPageKmemcg(&folio->page);
 
 	css_put_many(&memcg->css, nr_pages);
 }
@@ -3118,15 +3119,16 @@ void __memcg_kmem_uncharge(struct page *page, int order)
  */
 void mem_cgroup_split_huge_fixup(struct page *head)
 {
+	struct folio *folio = page_folio(head);
 	int i;
 
 	if (mem_cgroup_disabled())
 		return;
 
 	for (i = 1; i < HPAGE_PMD_NR; i++)
-		head[i].mem_cgroup = head->mem_cgroup;
+		folio_page(folio, i)->mem_cgroup = folio->mem_cgroup;
 
-	__mod_memcg_state(head->mem_cgroup, MEMCG_RSS_HUGE, -HPAGE_PMD_NR);
+	__mod_memcg_state(folio_memcg(folio), MEMCG_RSS_HUGE, -HPAGE_PMD_NR);
 }
 #endif /* CONFIG_TRANSPARENT_HUGEPAGE */
 
@@ -6735,32 +6737,34 @@ static void uncharge_batch(const struct uncharge_gather *ug)
 
 static void uncharge_page(struct page *page, struct uncharge_gather *ug)
 {
+	struct folio *folio = page_folio(page);
+
 	VM_BUG_ON_PAGE(PageLRU(page), page);
 	VM_BUG_ON_PAGE(page_count(page) && !is_zone_device_page(page) &&
 			!PageHWPoison(page) , page);
 
-	if (!page->mem_cgroup)
+	if (!folio_memcg(folio))
 		return;
 
 	/*
 	 * Nobody should be changing or seriously looking at
-	 * page->mem_cgroup at this point, we have fully
-	 * exclusive access to the page.
+	 * folio->mem_cgroup at this point, we have fully
+	 * exclusive access to the folio.
 	 */
 
-	if (ug->memcg != page->mem_cgroup) {
+	if (ug->memcg != folio_memcg(folio)) {
 		if (ug->memcg) {
 			uncharge_batch(ug);
 			uncharge_gather_clear(ug);
 		}
-		ug->memcg = page->mem_cgroup;
+		ug->memcg = folio_memcg(folio);
 	}
 
-	if (!PageKmemcg(page)) {
+	if (!folio_memcg_kmem(folio)) {
 		unsigned int nr_pages = 1;
 
 		if (PageTransHuge(page)) {
-			nr_pages = compound_nr(page);
+			nr_pages = folio_nr_pages(folio);
 			ug->nr_huge += nr_pages;
 		}
 		if (PageAnon(page))
@@ -6772,12 +6776,12 @@ static void uncharge_page(struct page *page, struct uncharge_gather *ug)
 		}
 		ug->pgpgout++;
 	} else {
-		ug->nr_kmem += compound_nr(page);
-		__ClearPageKmemcg(page);
+		ug->nr_kmem += folio_nr_pages(folio);
+		__ClearPageKmemcg(&folio->page);
 	}
 
 	ug->nid = page_to_nid(page);
-	page->mem_cgroup = NULL;
+	folio->mem_cgroup = NULL;
 }
 
 static void uncharge_list(struct list_head *page_list)
