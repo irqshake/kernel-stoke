@@ -622,6 +622,8 @@ void mem_cgroup_print_oom_group(struct mem_cgroup *memcg);
 extern int do_swap_account;
 #endif
 
+struct mem_cgroup *folio_memcg_lock(struct folio *folio);
+void folio_memcg_unlock(struct folio *folio);
 struct mem_cgroup *lock_page_memcg(struct page *page);
 void __unlock_page_memcg(struct mem_cgroup *memcg);
 void unlock_page_memcg(struct page *page);
@@ -1045,6 +1047,15 @@ mem_cgroup_print_oom_context(struct mem_cgroup *memcg, struct task_struct *p)
 
 static inline void
 mem_cgroup_print_oom_meminfo(struct mem_cgroup *memcg)
+{
+}
+
+static inline struct mem_cgroup *folio_memcg_lock(struct folio *folio)
+{
+	return NULL;
+}
+
+static inline void folio_memcg_unlock(struct folio *folio)
 {
 }
 
