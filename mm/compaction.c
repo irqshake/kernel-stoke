@@ -975,7 +975,7 @@ isolate_migratepages_block(struct compact_control *cc, unsigned long low_pfn,
 			}
 		}
 
-		lruvec = mem_cgroup_page_lruvec(page, pgdat);
+		lruvec = folio_lruvec(page_folio(page));
 
 		/* Try isolate the page */
 		if (__isolate_lru_page(page, isolate_mode) != 0)

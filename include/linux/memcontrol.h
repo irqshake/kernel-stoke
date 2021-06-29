@@ -465,7 +465,7 @@ out:
 	return lruvec;
 }
 
-struct lruvec *mem_cgroup_page_lruvec(struct page *, struct pglist_data *);
+struct lruvec *folio_lruvec(struct folio *);
 
 struct mem_cgroup *mem_cgroup_from_task(struct task_struct *p);
 
@@ -951,9 +951,10 @@ static inline struct lruvec *mem_cgroup_lruvec(struct pglist_data *pgdat,
 	return node_lruvec(pgdat);
 }
 
-static inline struct lruvec *mem_cgroup_page_lruvec(struct page *page,
-						    struct pglist_data *pgdat)
+static inline struct lruvec *folio_lruvec(struct folio *folio)
 {
+	struct pglist_data *pgdat = folio_pgdat(folio);
+
 	return &pgdat->lruvec;
 }
 

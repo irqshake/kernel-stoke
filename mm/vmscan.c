@@ -1885,7 +1885,7 @@ int isolate_lru_page(struct page *page)
 		struct lruvec *lruvec;
 
 		spin_lock_irq(&pgdat->lru_lock);
-		lruvec = mem_cgroup_page_lruvec(page, pgdat);
+		lruvec = folio_lruvec(page_folio(page));
 		if (PageLRU(page)) {
 			int lru = page_lru(page);
 			get_page(page);
@@ -1974,7 +1974,7 @@ static unsigned noinline_for_stack move_pages_to_lru(struct lruvec *lruvec,
 			spin_lock_irq(&pgdat->lru_lock);
 			continue;
 		}
-		lruvec = mem_cgroup_page_lruvec(page, pgdat);
+		lruvec = folio_lruvec(page_folio(page));
 
 		SetPageLRU(page);
 		lru = page_lru(page);
@@ -4583,7 +4583,7 @@ void check_move_unevictable_pages(struct pagevec *pvec)
 			pgdat = pagepgdat;
 			spin_lock_irq(&pgdat->lru_lock);
 		}
-		lruvec = mem_cgroup_page_lruvec(page, pgdat);
+		lruvec = folio_lruvec(page_folio(page));
 
 		if (!PageLRU(page) || !PageUnevictable(page))
 			continue;
