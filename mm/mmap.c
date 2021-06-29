@@ -2686,14 +2686,9 @@ int __do_munmap(struct mm_struct *mm, unsigned long start, size_t len,
 	/* arch_unmap() might do unmaps itself. */
 	arch_unmap(mm, start, end);
 
-	/* Find the first overlapping VMA */
-	vma = find_vma(mm, start);
+	/* Find the first overlapping VMA where start < vma->vm_end */
+	vma = find_vma_intersection(mm, start, end);
 	if (!vma)
-		return 0;
-	/* we have  start < vma->vm_end  */
-
-	/* if it doesn't overlap, we have nothing.. */
-	if (vma->vm_start >= end)
 		return 0;
 
 	if (mas_preallocate(&mas, vma, GFP_KERNEL))
