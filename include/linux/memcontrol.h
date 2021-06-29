@@ -466,6 +466,19 @@ out:
 }
 
 struct lruvec *folio_lruvec(struct folio *);
+struct lruvec *folio_lruvec_lock(struct folio *folio);
+struct lruvec *folio_lruvec_lock_irq(struct folio *folio);
+struct lruvec *folio_lruvec_lock_irqsave(struct folio *folio,
+						unsigned long *flags);
+
+#ifdef CONFIG_DEBUG_VM
+void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio);
+#else
+static inline
+void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio)
+{
+}
+#endif
 
 struct mem_cgroup *mem_cgroup_from_task(struct task_struct *p);
 
@@ -956,6 +969,36 @@ static inline struct lruvec *folio_lruvec(struct folio *folio)
 	struct pglist_data *pgdat = folio_pgdat(folio);
 
 	return &pgdat->lruvec;
+}
+
+static inline struct lruvec *folio_lruvec_lock(struct folio *folio)
+{
+	struct pglist_data *pgdat = folio_pgdat(folio);
+
+	spin_lock(&pgdat->lru_lock);
+	return &pgdat->lruvec;
+}
+
+static inline struct lruvec *folio_lruvec_lock_irq(struct folio *folio)
+{
+	struct pglist_data *pgdat = folio_pgdat(folio);
+
+	spin_lock_irq(&pgdat->lru_lock);
+	return &pgdat->lruvec;
+}
+
+static inline struct lruvec *folio_lruvec_lock_irqsave(struct folio *folio,
+		unsigned long *flags)
+{
+	struct pglist_data *pgdat = folio_pgdat(folio);
+
+	spin_lock_irqsave(&pgdat->lru_lock, *flags);
+	return &pgdat->lruvec;
+}
+
+static inline
+void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio)
+{
 }
 
 static inline bool mm_match_cgroup(struct mm_struct *mm,
