@@ -6737,13 +6737,9 @@ static void uncharge_batch(const struct uncharge_gather *ug)
 		css_put_many(&ug->memcg->css, nr_pages);
 }
 
-static void uncharge_page(struct page *page, struct uncharge_gather *ug)
+static void uncharge_folio(struct folio *folio, struct uncharge_gather *ug)
 {
-	struct folio *folio = page_folio(page);
-
-	VM_BUG_ON_PAGE(PageLRU(page), page);
-	VM_BUG_ON_PAGE(page_count(page) && !is_zone_device_page(page) &&
-			!PageHWPoison(page) , page);
+	VM_BUG_ON_FOLIO(folio_test_lru(folio), folio);
 
 	if (!folio_memcg(folio))
 		return;
@@ -6763,17 +6759,17 @@ static void uncharge_page(struct page *page, struct uncharge_gather *ug)
 	}
 
 	if (!folio_memcg_kmem(folio)) {
-		unsigned int nr_pages = 1;
+		long nr_pages = 1;
 
-		if (PageTransHuge(page)) {
+		if (folio_test_transhuge(folio)) {
 			nr_pages = folio_nr_pages(folio);
 			ug->nr_huge += nr_pages;
 		}
-		if (PageAnon(page))
+		if (folio_test_anon(folio))
 			ug->nr_anon += nr_pages;
 		else {
 			ug->nr_file += nr_pages;
-			if (PageSwapBacked(page))
+			if (folio_test_swapbacked(folio))
 				ug->nr_shmem += nr_pages;
 		}
 		ug->pgpgout++;
@@ -6782,7 +6778,7 @@ static void uncharge_page(struct page *page, struct uncharge_gather *ug)
 		__ClearPageKmemcg(&folio->page);
 	}
 
-	ug->nid = page_to_nid(page);
+	ug->nid = folio_nid(folio);
 	folio->mem_cgroup = NULL;
 }
 
@@ -6804,7 +6800,7 @@ static void uncharge_list(struct list_head *page_list)
 		page = list_entry(next, struct page, lru);
 		next = page->lru.next;
 
-		uncharge_page(page, &ug);
+		uncharge_folio(page_folio(page), &ug);
 	} while (next != page_list);
 
 	if (ug.memcg)
@@ -6826,11 +6822,11 @@ void mem_cgroup_uncharge(struct page *page)
 		return;
 
 	/* Don't touch page->lru of any random page, pre-check: */
-	if (!page->mem_cgroup)
+	if (!page_memcg(page))
 		return;
 
 	uncharge_gather_clear(&ug);
-	uncharge_page(page, &ug);
+	uncharge_folio(page_folio(page), &ug);
 	uncharge_batch(&ug);
 }
 
