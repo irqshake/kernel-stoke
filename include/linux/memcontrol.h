@@ -480,6 +480,54 @@ void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio)
 }
 #endif
 
+static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
+{
+	struct mem_cgroup_per_node *mz;
+
+	if (mem_cgroup_disabled())
+		return NULL;
+
+	mz = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
+	return mz->memcg;
+}
+
+/* Test requires a stable folio->mem_cgroup binding, see folio_memcg() */
+static inline bool folio_matches_lruvec(struct folio *folio,
+		struct lruvec *lruvec)
+{
+	return lruvec_pgdat(lruvec) == folio_pgdat(folio) &&
+	       lruvec_memcg(lruvec) == folio_memcg(folio);
+}
+
+/* Don't lock again iff folio's lruvec locked */
+static inline struct lruvec *folio_lruvec_relock_irq(struct folio *folio,
+		struct lruvec *locked_lruvec)
+{
+	if (locked_lruvec) {
+		if (folio_matches_lruvec(folio, locked_lruvec))
+			return locked_lruvec;
+
+		spin_unlock_irq(&lruvec_pgdat(locked_lruvec)->lru_lock);
+	}
+
+	return folio_lruvec_lock_irq(folio);
+}
+
+/* Don't lock again iff folio's lruvec locked */
+static inline struct lruvec *folio_lruvec_relock_irqsave(struct folio *folio,
+		struct lruvec *locked_lruvec, unsigned long *flags)
+{
+	if (locked_lruvec) {
+		if (folio_matches_lruvec(folio, locked_lruvec))
+			return locked_lruvec;
+
+		spin_unlock_irqrestore(&lruvec_pgdat(locked_lruvec)->lru_lock,
+				       *flags);
+	}
+
+	return folio_lruvec_lock_irqsave(folio, flags);
+}
+
 struct mem_cgroup *mem_cgroup_from_task(struct task_struct *p);
 
 struct mem_cgroup *get_mem_cgroup_from_mm(struct mm_struct *mm);
@@ -519,17 +567,6 @@ struct mem_cgroup *mem_cgroup_from_id(unsigned short id);
 static inline struct mem_cgroup *mem_cgroup_from_seq(struct seq_file *m)
 {
 	return mem_cgroup_from_css(seq_css(m));
-}
-
-static inline struct mem_cgroup *lruvec_memcg(struct lruvec *lruvec)
-{
-	struct mem_cgroup_per_node *mz;
-
-	if (mem_cgroup_disabled())
-		return NULL;
-
-	mz = container_of(lruvec, struct mem_cgroup_per_node, lruvec);
-	return mz->memcg;
 }
 
 /**
@@ -999,6 +1036,39 @@ static inline struct lruvec *folio_lruvec_lock_irqsave(struct folio *folio,
 static inline
 void lruvec_memcg_debug(struct lruvec *lruvec, struct folio *folio)
 {
+}
+
+static inline bool folio_matches_lruvec(struct folio *folio,
+		struct lruvec *lruvec)
+{
+	return lruvec_pgdat(lruvec) == folio_pgdat(folio);
+}
+
+static inline struct lruvec *folio_lruvec_relock_irq(struct folio *folio,
+		struct lruvec *locked_lruvec)
+{
+	if (locked_lruvec) {
+		if (folio_matches_lruvec(folio, locked_lruvec))
+			return locked_lruvec;
+
+		spin_unlock_irq(&lruvec_pgdat(locked_lruvec)->lru_lock);
+	}
+
+	return folio_lruvec_lock_irq(folio);
+}
+
+static inline struct lruvec *folio_lruvec_relock_irqsave(struct folio *folio,
+		struct lruvec *locked_lruvec, unsigned long *flags)
+{
+	if (locked_lruvec) {
+		if (folio_matches_lruvec(folio, locked_lruvec))
+			return locked_lruvec;
+
+		spin_unlock_irqrestore(&lruvec_pgdat(locked_lruvec)->lru_lock,
+				       *flags);
+	}
+
+	return folio_lruvec_lock_irqsave(folio, flags);
 }
 
 static inline bool mm_match_cgroup(struct mm_struct *mm,
