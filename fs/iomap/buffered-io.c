@@ -995,7 +995,6 @@ static loff_t iomap_folio_mkwrite_iter(struct iomap_iter *iter,
 		block_commit_write(&folio->page, 0, length);
 	} else {
 		WARN_ON_ONCE(!folio_test_uptodate(folio));
-		iomap_page_create(iter->inode, folio);
 		folio_mark_dirty(folio);
 	}
 
