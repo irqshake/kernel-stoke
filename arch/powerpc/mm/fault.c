@@ -547,8 +547,8 @@ retry:
 			return bad_area(regs, address);
 
 		up_read(&mm->mmap_sem);
-		if (fault_in_pages_readable((const char __user *)regs->nip,
-					    sizeof(unsigned int)))
+		if (fault_in_readable((const char __user *)regs->nip,
+				      sizeof(unsigned int)))
 			return bad_area_nosemaphore(regs, address);
 		goto retry;
 	}
