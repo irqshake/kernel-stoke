@@ -480,7 +480,7 @@ static bool erofs_managed_cache_release_folio(struct folio *folio, gfp_t gfp)
 	DBG_BUGON(mapping->a_ops != &managed_cache_aops);
 
 	if (folio_test_private(folio))
-		ret = erofs_try_to_free_cached_page(mapping, &folio->page);
+		ret = erofs_try_to_free_cached_page(&folio->page);
 
 	return ret;
 }
