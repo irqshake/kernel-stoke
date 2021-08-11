@@ -1036,7 +1036,7 @@ static void iomap_finish_folio_write(struct inode *inode, struct folio *folio,
 
 	if (error) {
 		folio_set_error(folio);
-		mapping_set_error(inode->i_mapping, -EIO);
+		mapping_set_error(inode->i_mapping, error);
 	}
 
 	WARN_ON_ONCE(i_blocks_per_folio(inode, folio) > 1 && !iop);
