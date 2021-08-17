@@ -746,7 +746,7 @@ static inline int wait_on_page_locked_killable(struct page *page)
 	return folio_wait_locked_killable(page_folio(page));
 }
 
-extern void put_and_wait_on_page_locked(struct page *page);
+int folio_put_wait_locked(struct folio *folio, int state);
 
 void wait_on_page_writeback(struct page *page);
 int wait_on_page_writeback_killable(struct page *page);
