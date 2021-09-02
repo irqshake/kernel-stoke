@@ -571,8 +571,6 @@ EXPORT_SYMBOL(invalidate_mapping_pages);
 static int invalidate_complete_folio2(struct address_space *mapping,
 					struct folio *folio)
 {
-	unsigned long flags;
-
 	if (folio->mapping != mapping)
 		return 0;
 
@@ -580,18 +578,18 @@ static int invalidate_complete_folio2(struct address_space *mapping,
 	    !filemap_release_folio(folio, GFP_KERNEL))
 		return 0;
 
-	xa_lock_irqsave(&mapping->i_pages, flags);
+	xa_lock_irq(&mapping->i_pages);
 	if (folio_test_dirty(folio))
 		goto failed;
 
 	BUG_ON(folio_has_private(folio));
 	__filemap_remove_folio(folio, NULL);
-	xa_unlock_irqrestore(&mapping->i_pages, flags);
+	xa_unlock_irq(&mapping->i_pages);
 
 	filemap_free_folio(mapping, folio);
 	return 1;
 failed:
-	xa_unlock_irqrestore(&mapping->i_pages, flags);
+	xa_unlock_irq(&mapping->i_pages);
 	return 0;
 }
 
