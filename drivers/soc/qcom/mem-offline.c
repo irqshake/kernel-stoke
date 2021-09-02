@@ -641,7 +641,7 @@ repeat:
 
 	ret = migrate_pages(&source, movable_page_alloc, movable_page_free,
 			(unsigned long) &fc,
-			MIGRATE_ASYNC, MR_MEMORY_HOTPLUG);
+			MIGRATE_ASYNC, MR_MEMORY_HOTPLUG, NULL);
 	if (ret)
 		putback_movable_pages(&source);
 
