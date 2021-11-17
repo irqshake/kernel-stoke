@@ -260,7 +260,7 @@ void folio_rotate_reclaimable(struct folio *folio)
 		local_irq_save(flags);
 		pvec = this_cpu_ptr(&lru_rotate_pvecs);
 		if (!pagevec_add(pvec, &folio->page) ||
-		    folio_test_multi(folio))
+		    folio_test_large(folio))
 			pagevec_move_tail(pvec);
 		local_irq_restore(flags);
 	}
@@ -322,7 +322,7 @@ static void folio_activate(struct folio *folio)
 		folio_get(folio);
 		pvec = &get_cpu_var(activate_page_pvecs);
 		if (!pagevec_add(pvec, &folio->page) ||
-		    folio_test_multi(folio))
+		    folio_test_large(folio))
 			pagevec_lru_move_fn(pvec, __activate_page, NULL);
 		put_cpu_var(activate_page_pvecs);
 	}
@@ -419,7 +419,7 @@ static void __lru_cache_add(struct folio *folio)
 	struct pagevec *pvec = &get_cpu_var(lru_add_pvec);
 
 	folio_get(folio);
-	if (!pagevec_add(pvec, &folio->page) || folio_test_multi(folio))
+	if (!pagevec_add(pvec, &folio->page) || folio_test_large(folio))
 		__pagevec_lru_add(pvec);
 	put_cpu_var(lru_add_pvec);
 }
