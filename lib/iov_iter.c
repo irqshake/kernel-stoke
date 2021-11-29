@@ -75,7 +75,7 @@
 }
 
 #define iterate_xarray(i, n, __v, skip, STEP) {		\
-	struct page *head = NULL;				\
+	struct folio *folio;					\
 	size_t wanted = n, seg, offset;				\
 	loff_t start = i->xarray_start + skip;			\
 	pgoff_t index = start >> PAGE_SHIFT;			\
@@ -84,16 +84,16 @@
 	XA_STATE(xas, i->xarray, index);			\
 								\
 	rcu_read_lock();						\
-	xas_for_each(&xas, head, ULONG_MAX) {				\
-		if (xas_retry(&xas, head))				\
+	xas_for_each(&xas, folio, ULONG_MAX) {			\
+		if (xas_retry(&xas, folio))			\
 			continue;					\
-		if (WARN_ON(xa_is_value(head)))				\
+		if (WARN_ON(xa_is_value(folio)))			\
 			break;						\
-		if (WARN_ON(PageHuge(head)))				\
+		if (WARN_ON(folio_test_hugetlb(folio)))		\
 			break;						\
-		for (j = (head->index < index) ? index - head->index : 0; \
-		     j < hpage_nr_pages(head); j++) {			\
-			__v.bv_page = head + j;				\
+		for (j = (folio->index < index) ? index - folio->index : 0; \
+		     j < folio_nr_pages(folio); j++) {		\
+			__v.bv_page = folio_page(folio, j);		\
 			offset = (i->xarray_start + skip) & ~PAGE_MASK;	\
 			seg = PAGE_SIZE - offset;			\
 			__v.bv_offset = offset;				\
