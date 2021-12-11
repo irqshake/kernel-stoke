@@ -26,6 +26,7 @@ obj-$(CONFIG_KVM_ARM_HOST) += hyp-entry.o
 # cause crashes. Just disable it.
 GCOV_PROFILE	:= n
 KASAN_SANITIZE	:= n
+KCSAN_SANITIZE	:= n
 UBSAN_SANITIZE	:= n
 KCOV_INSTRUMENT	:= n
 
