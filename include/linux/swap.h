@@ -313,7 +313,7 @@ static inline swp_entry_t folio_swap_entry(struct folio *folio)
 }
 
 /* linux/mm/workingset.c */
-void *workingset_eviction(struct page *page);
+void *workingset_eviction(struct folio *folio);
 void workingset_refault(struct folio *folio, void *shadow);
 void workingset_activation(struct folio *folio);
 
