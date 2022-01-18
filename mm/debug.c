@@ -73,7 +73,7 @@ void __dump_page(struct page *page, const char *reason)
 			"index:%#lx compound_mapcount: %d\n",
 			page, page_ref_count(page), mapcount,
 			page->mapping, page_to_pgoff(page),
-			compound_mapcount(page));
+			folio_entire_mapcount(page_folio(page)));
 	else
 		pr_warn("page:%px refcount:%d mapcount:%d mapping:%px index:%#lx\n",
 			page, page_ref_count(page), mapcount,
