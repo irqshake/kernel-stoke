@@ -2432,7 +2432,7 @@ static void unmap_page(struct page *page)
 
 	VM_BUG_ON_PAGE(!PageHead(page), page);
 
-	if (PageAnon(page))
+	if (folio_test_anon(folio))
 		ttu_flags |= TTU_SPLIT_FREEZE;
 
 	try_to_unmap(folio, ttu_flags, NULL);

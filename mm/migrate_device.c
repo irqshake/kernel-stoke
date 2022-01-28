@@ -423,12 +423,14 @@ static void migrate_vma_unmap(struct migrate_vma *migrate)
 
 	for (i = 0; i < npages; i++) {
 		struct page *page = migrate_pfn_to_page(migrate->src[i]);
+		struct folio *folio;
 
 		if (!page || !(migrate->src[i] & MIGRATE_PFN_MIGRATE))
 			continue;
 
-		if (page_mapped(page)) {
-			try_to_unmap(page_folio(page), flags, NULL);
+		folio = page_folio(page);
+		if (folio_mapped(folio)) {
+			try_to_unmap(folio, flags, NULL);
 			if (page_mapped(page))
 				goto restore;
 		}
