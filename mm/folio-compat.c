@@ -170,3 +170,11 @@ void putback_lru_page(struct page *page)
 {
 	folio_putback_lru(page_folio(page));
 }
+
+#ifdef CONFIG_MMU
+struct anon_vma *page_lock_anon_vma_read(struct page *page,
+					 struct rmap_walk_control *rwc)
+{
+	return folio_lock_anon_vma_read(page_folio(page), rwc);
+}
+#endif
