@@ -435,6 +435,7 @@ static inline pte_t pte_modify(pte_t pte, pgprot_t newprot)
 
 #define pmd_page_vaddr(pmd)	((unsigned long) __va(pmd_address(pmd)))
 
+#define pmd_pfn(pmd)	(pmd_address(pmd) >> PAGE_SHIFT)
 #define __pmd_page(pmd) ((unsigned long) __va(pmd_address(pmd)))
 #define pmd_page(pmd)	virt_to_page((void *)__pmd_page(pmd))
 

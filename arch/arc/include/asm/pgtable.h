@@ -256,6 +256,7 @@ extern char empty_zero_page[PAGE_SIZE];
 
 /* find the logical addr (phy for ARC) of the Page Tbl ref by PMD entry */
 #define pmd_page_vaddr(pmd)	(pmd_val(pmd) & PAGE_MASK)
+#define pmd_pfn(pmd)		((pmd_val(pmd) & PAGE_MASK) >> PAGE_SHIFT)
 
 /* In a 2 level sys, setup the PGD entry with PTE value */
 static inline void pmd_set(pmd_t *pmdp, pte_t *ptep)
