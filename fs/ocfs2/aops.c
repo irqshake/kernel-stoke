@@ -1998,7 +1998,8 @@ int ocfs2_write_end_nolock(struct address_space *mapping,
 			 * put page & buffer dirty bits into inconsistent
 			 * state.
 			 */
-			block_invalidatepage(wc->w_target_page, 0, PAGE_SIZE);
+			block_invalidate_folio(page_folio(wc->w_target_page), 0,
+					       folio_size(page_folio(wc->w_target_page)));
 		}
 	}
 	if (wc->w_target_page)
