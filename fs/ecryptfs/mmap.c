@@ -537,6 +537,7 @@ static sector_t ecryptfs_bmap(struct address_space *mapping, sector_t block)
 }
 
 const struct address_space_operations ecryptfs_aops = {
+	.invalidate_folio = block_invalidate_folio,
 	.writepage = ecryptfs_writepage,
 	.readpage = ecryptfs_readpage,
 	.write_begin = ecryptfs_write_begin,
