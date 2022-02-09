@@ -812,6 +812,7 @@ cannot_release:
 }
 
 static const struct address_space_operations gfs2_aops = {
+	.dirty_folio = block_dirty_folio,
 	.writepage = gfs2_writepage,
 	.writepages = gfs2_writepages,
 	.readpage = gfs2_readpage,

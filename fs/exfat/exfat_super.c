@@ -1841,6 +1841,7 @@ static sector_t _exfat_bmap(struct address_space *mapping, sector_t block)
 }
 
 const struct address_space_operations exfat_aops = {
+	.dirty_folio  = block_dirty_folio,
 	.readpage    = exfat_readpage,
 	.readahead   = exfat_readahead,
 	.writepage   = exfat_writepage,
