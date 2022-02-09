@@ -1876,7 +1876,7 @@ static inline void __set_page_dirty(struct page *page,
 	__folio_mark_dirty(page_folio(page), mapping, warn);
 }
 int __set_page_dirty_nobuffers(struct page *page);
-int __set_page_dirty_no_writeback(struct page *page);
+bool noop_dirty_folio(struct address_space *mapping, struct folio *folio);
 bool folio_mark_dirty(struct folio *folio);
 bool set_page_dirty(struct page *page);
 int set_page_dirty_lock(struct page *page);
