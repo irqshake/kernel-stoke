@@ -856,34 +856,34 @@ void afs_prune_wb_keys(struct afs_vnode *vnode)
 /*
  * Clean up a page during invalidation.
  */
-int afs_launder_page(struct page *page)
+int afs_launder_folio(struct folio *folio)
 {
-	struct address_space *mapping = page->mapping;
+	struct address_space *mapping = folio->mapping;
 	struct afs_vnode *vnode = AFS_FS_I(mapping->host);
 	unsigned long priv;
 	unsigned int f, t;
 	int ret = 0;
 
-	_enter("{%lx}", page->index);
+	_enter("{%lx}", folio->index);
 
-	priv = page_private(page);
-	if (clear_page_dirty_for_io(page)) {
+	priv = (unsigned long)folio_get_private(folio);
+	if (folio_clear_dirty_for_io(folio)) {
 		f = 0;
-		t = PAGE_SIZE;
-		if (PagePrivate(page)) {
+		t = folio_size(folio);
+		if (folio_test_private(folio)) {
 			f = priv & AFS_PRIV_MAX;
 			t = priv >> AFS_PRIV_SHIFT;
 		}
 
 		trace_afs_page_dirty(vnode, tracepoint_string("launder"),
-				     page->index, priv);
-		ret = afs_store_data(mapping, page->index, page->index, t, f);
+				     folio->index, priv);
+		ret = afs_store_data(mapping, folio->index, folio->index, t, f);
 	}
 
 	trace_afs_page_dirty(vnode, tracepoint_string("laundered"),
-			     page->index, priv);
-	set_page_private(page, 0);
-	ClearPagePrivate(page);
-	wait_on_page_fscache(page);
+			     folio->index, priv);
+	set_page_private(&folio->page, 0);
+	ClearPagePrivate(&folio->page);
+	wait_on_page_fscache(&folio->page);
 	return ret;
 }
