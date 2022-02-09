@@ -32,7 +32,7 @@
 #include <linux/sysctl.h>
 #include <linux/cpu.h>
 #include <linux/syscalls.h>
-#include <linux/buffer_head.h> /* __set_page_dirty_buffers */
+#include <linux/buffer_head.h> /* block_dirty_folio */
 #include <linux/pagevec.h>
 #include <linux/timer.h>
 #include <linux/sched/rt.h>
@@ -2488,7 +2488,7 @@ void folio_account_cleaned(struct folio *folio, struct address_space *mapping,
  * This is also sometimes used by filesystems which use buffer_heads when
  * a single buffer is being dirtied: we want to set the folio dirty in
  * that case, but not all the buffers.  This is a "bottom-up" dirtying,
- * whereas __set_page_dirty_buffers() is a "top-down" dirtying.
+ * whereas block_dirty_folio() is a "top-down" dirtying.
  *
  * The caller must ensure this doesn't race with truncation.  Most will
  * simply hold the folio lock, but e.g. zap_pte_range() calls with the
@@ -2640,7 +2640,7 @@ bool folio_mark_dirty(struct folio *folio)
 			return mapping->a_ops->dirty_folio(mapping, folio);
 #ifdef CONFIG_BLOCK
 		if (!spd)
-			spd = __set_page_dirty_buffers;
+			return block_dirty_folio(mapping, folio);
 #endif
 		return (*spd)(&folio->page);
 	}
