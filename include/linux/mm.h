@@ -1868,9 +1868,6 @@ int get_kernel_pages(const struct kvec *iov, int nr_pages, int write,
 int get_kernel_page(unsigned long start, int write, struct page **pages);
 struct page *get_dump_page(unsigned long addr);
 
-extern void do_invalidatepage(struct page *page, unsigned int offset,
-			      unsigned int length);
-
 void __folio_mark_dirty(struct folio *folio, struct address_space *mapping,
 			int warn);
 static inline void __set_page_dirty(struct page *page,
