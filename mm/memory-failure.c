@@ -1746,7 +1746,7 @@ static int soft_offline_huge_page(struct page *page, int flags)
 
 static int __soft_offline_page(struct page *page, int flags)
 {
-	int ret;
+	long ret;
 	unsigned long pfn = page_to_pfn(page);
 
 	/*
@@ -1812,13 +1812,13 @@ static int __soft_offline_page(struct page *page, int flags)
 			if (!list_empty(&pagelist))
 				putback_movable_pages(&pagelist);
 
-			pr_info("soft offline: %#lx: migration failed %d, type %lx (%pGp)\n",
+			pr_info("soft offline: %#lx: migration failed %ld, type %lx (%pGp)\n",
 				pfn, ret, page->flags, &page->flags);
 			if (ret > 0)
 				ret = -EIO;
 		}
 	} else {
-		pr_info("soft offline: %#lx: isolation failed: %d, page count %d, type %lx (%pGp)\n",
+		pr_info("soft offline: %#lx: isolation failed: %ld, page count %d, type %lx (%pGp)\n",
 			pfn, ret, page_count(page), page->flags, &page->flags);
 	}
 	return ret;
