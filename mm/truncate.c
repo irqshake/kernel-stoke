@@ -548,7 +548,7 @@ unsigned long invalidate_mapping_pages(struct address_space *mapping,
 			 * of interest and try to speed up its reclaim.
 			 */
 			if (!ret)
-				deactivate_file_page(&folio->page);
+				deactivate_file_folio(folio);
 			count += ret;
 		}
 		folio_batch_remove_exceptionals(&fbatch);
