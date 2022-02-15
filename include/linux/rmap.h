@@ -221,7 +221,7 @@ static inline void page_dup_rmap(struct page *page, bool compound)
 int folio_referenced(struct folio *, int is_locked,
 			struct mem_cgroup *memcg, unsigned long *vm_flags);
 
-bool try_to_unmap(struct page *page, enum ttu_flags flags,
+bool try_to_unmap(struct folio *folio, enum ttu_flags flags,
 				struct vm_area_struct *vma);
 
 /* Avoid racy checks */
@@ -341,7 +341,7 @@ static inline int folio_referenced(struct folio *folio, int is_locked,
 	return 0;
 }
 
-#define try_to_unmap(page, refs, vma) false
+#define try_to_unmap(folio, refs, vma) false
 
 static inline int folio_mkclean(struct folio *folio)
 {
