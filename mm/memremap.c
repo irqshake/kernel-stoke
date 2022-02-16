@@ -409,9 +409,15 @@ struct dev_pagemap *get_dev_pagemap(unsigned long pfn,
 EXPORT_SYMBOL_GPL(get_dev_pagemap);
 
 #ifdef CONFIG_DEV_PAGEMAP_OPS
-void __put_devmap_managed_page(struct page *page)
+bool __put_devmap_managed_page(struct page *page)
 {
-	int count = page_ref_dec_return(page);
+	int count;
+
+	if (page->pgmap->type != MEMORY_DEVICE_PRIVATE &&
+	    page->pgmap->type != MEMORY_DEVICE_FS_DAX)
+		return false;
+
+	count = page_ref_dec_return(page);
 
 	/*
 	 * If refcount is 1 then page is freed and refcount is stable as nobody
@@ -451,6 +457,7 @@ void __put_devmap_managed_page(struct page *page)
 		page->pgmap->ops->page_free(page);
 	} else if (!count)
 		__put_page(page);
+	return true;
 }
 EXPORT_SYMBOL(__put_devmap_managed_page);
 #endif /* CONFIG_DEV_PAGEMAP_OPS */
