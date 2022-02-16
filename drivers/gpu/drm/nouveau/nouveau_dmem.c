@@ -332,7 +332,6 @@ nouveau_dmem_page_alloc_locked(struct nouveau_drm *drm)
 		return NULL;
 
 	page = pfn_to_page(pfns[0]);
-	get_page(page);
 	lock_page(page);
 	return page;
 }
