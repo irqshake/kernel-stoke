@@ -1230,7 +1230,7 @@ static int ceph_write_begin(struct file *file, struct address_space *mapping,
 		goto out;
 	}
 
-	r = netfs_write_begin(file, inode->i_mapping, pos, len, 0, &page, NULL,
+	r = netfs_write_begin(file, inode->i_mapping, pos, len, &page, NULL,
 			      &ceph_netfs_read_ops, NULL);
 out:
 	if (r == 0)

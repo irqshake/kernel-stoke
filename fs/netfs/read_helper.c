@@ -1050,7 +1050,7 @@ static void netfs_clear_thp(struct page *page)
  * This is usable whether or not caching is enabled.
  */
 int netfs_write_begin(struct file *file, struct address_space *mapping,
-		      loff_t pos, unsigned int len, unsigned int flags,
+		      loff_t pos, unsigned int len,
 		      struct page **_page, void **_fsdata,
 		      const struct netfs_read_request_ops *ops,
 		      void *netfs_priv)

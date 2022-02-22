@@ -223,7 +223,7 @@ extern int netfs_readpage(struct file *,
 			  const struct netfs_read_request_ops *,
 			  void *);
 extern int netfs_write_begin(struct file *, struct address_space *,
-			     loff_t, unsigned int, unsigned int, struct page **,
+			     loff_t, unsigned int, struct page **,
 			     void **,
 			     const struct netfs_read_request_ops *,
 			     void *);
