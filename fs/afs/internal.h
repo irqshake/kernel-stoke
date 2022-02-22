@@ -1339,7 +1339,7 @@ extern int afs_check_volume_status(struct afs_volume *, struct afs_fs_cursor *);
  */
 extern bool afs_dirty_folio(struct address_space *, struct folio *);
 extern int afs_write_begin(struct file *file, struct address_space *mapping,
-			loff_t pos, unsigned len, unsigned flags,
+			loff_t pos, unsigned len,
 			struct page **pagep, void **fsdata);
 extern int afs_write_end(struct file *file, struct address_space *mapping,
 			loff_t pos, unsigned len, unsigned copied,
