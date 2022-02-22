@@ -1025,7 +1025,6 @@ static void netfs_clear_thp(struct page *page)
  * @mapping: The mapping to read from
  * @pos: File position at which the write will begin
  * @len: The length of the write in this page
- * @flags: AOP_* flags
  * @_page: Where to put the resultant page
  * @_fsdata: Place for the netfs to store a cookie
  * @ops: The network filesystem's operations for the helper to use
