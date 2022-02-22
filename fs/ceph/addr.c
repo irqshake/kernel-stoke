@@ -1208,7 +1208,7 @@ static int ceph_write_begin(struct file *file, struct address_space *mapping,
 	 * for inline_version sent to the MDS.
 	 */
 	if (ci->i_inline_version != CEPH_INLINE_NONE) {
-		page = grab_cache_page_write_begin(mapping, index, flags);
+		page = grab_cache_page_write_begin(mapping, index);
 		if (!page)
 			return -ENOMEM;
 
