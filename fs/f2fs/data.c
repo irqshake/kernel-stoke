@@ -237,7 +237,7 @@ static void f2fs_verity_work(struct work_struct *work)
 #endif
 
 	/*
-	 * fsverity_verify_bio() may call readpages() again, and while verity
+	 * fsverity_verify_bio() may call readahead() again, and while verity
 	 * will be disabled for this, decryption may still be needed, resulting
 	 * in another bio_post_read_ctx being allocated.  So to prevent
 	 * deadlocks we need to release the current ctx to the mempool first.
@@ -2335,9 +2335,9 @@ out:
  * This function was originally taken from fs/mpage.c, and customized for f2fs.
  * Major change was from block_size == page_size in f2fs by default.
  *
- * Note that the aops->readpages() function is ONLY used for read-ahead. If
+ * Note that the aops->readahead() function is ONLY used for read-ahead. If
  * this function ever deviates from doing just read-ahead, it should either
- * use ->readpage() or do the necessary surgery to decouple ->readpages()
+ * use ->readpage() or do the necessary surgery to decouple ->readahead()
  * from read-ahead.
  */
 static int f2fs_mpage_readpages(struct address_space *mapping,
@@ -2474,7 +2474,7 @@ static void f2fs_readahead(struct readahead_control *rac)
 	if (!f2fs_is_compress_backend_ready(inode))
 		return;
 
-	/* If the file has inline data, skip readpages */
+	/* If the file has inline data, skip readahead */
 	if (f2fs_has_inline_data(inode))
 		return;
 
