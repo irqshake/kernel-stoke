@@ -2299,15 +2299,12 @@ void __split_huge_pmd(struct vm_area_struct *vma, pmd_t *pmd,
 	 * pmd against. Otherwise we can end up replacing wrong folio.
 	 */
 	VM_BUG_ON(freeze && !folio);
-	if (folio) {
-		VM_WARN_ON_ONCE(!folio_test_locked(folio));
-		if (is_pmd_migration_entry(*pmd) ||
-		    folio != page_folio(pmd_page(*pmd)))
-			goto out;
-	}
+	VM_WARN_ON_ONCE(folio && !folio_test_locked(folio));
 
 repeat:
 	if (pmd_trans_huge(*pmd)) {
+		if (folio && folio != page_folio(pmd_page(*pmd)))
+			goto out;
 		if (!folio) {
 			folio = page_folio(pmd_page(*pmd));
 			/*
@@ -2335,8 +2332,12 @@ repeat:
 				do_unlock_folio = true;
 			}
 		}
-	} else if (!(pmd_devmap(*pmd) || is_pmd_migration_entry(*pmd)))
+	} else if (!(pmd_devmap(*pmd) || is_pmd_migration_entry(*pmd))) {
 		goto out;
+	} else if (folio && (is_pmd_migration_entry(*pmd) ||
+			     folio != page_folio(pmd_page(*pmd)))) {
+		goto out;
+	}
 	__split_huge_pmd_locked(vma, pmd, range.start, freeze);
 out:
 	spin_unlock(ptl);
