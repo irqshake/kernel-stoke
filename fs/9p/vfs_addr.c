@@ -104,14 +104,14 @@ static const struct netfs_read_request_ops v9fs_req_ops = {
 };
 
 /**
- * v9fs_vfs_readpage - read an entire page in from 9P
+ * v9fs_vfs_read_folio - read an entire folio in from 9P
  * @file: file being read
- * @page: structure to page
+ * @folio: structure to folio
  *
  */
-static int v9fs_vfs_readpage(struct file *file, struct page *page)
+static int v9fs_vfs_read_folio(struct file *file, struct folio *folio)
 {
-	return netfs_readpage(file, page, &v9fs_req_ops, NULL);
+	return netfs_read_folio(file, folio, &v9fs_req_ops, NULL);
 }
 
 /**
@@ -308,7 +308,7 @@ out:
 
 
 const struct address_space_operations v9fs_addr_operations = {
-	.readpage = v9fs_vfs_readpage,
+	.read_folio = v9fs_vfs_read_folio,
 	.readahead = v9fs_vfs_readahead,
 	.dirty_folio = filemap_dirty_folio,
 	.writepage = v9fs_vfs_writepage,

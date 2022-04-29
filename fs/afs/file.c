@@ -45,7 +45,7 @@ const struct inode_operations afs_file_inode_operations = {
 };
 
 const struct address_space_operations afs_fs_aops = {
-	.readpage	= afs_readpage,
+	.read_folio	= afs_read_folio,
 	.readahead	= afs_readahead,
 	.dirty_folio	= afs_dirty_folio,
 	.launder_folio	= afs_launder_folio,
@@ -398,12 +398,12 @@ static const struct netfs_read_request_ops afs_req_ops = {
 	.cleanup		= afs_priv_cleanup,
 };
 
-static int afs_readpage(struct file *file, struct page *page)
+static int afs_read_folio(struct file *file, struct folio *folio)
 {
 	if (!file)
-		return afs_symlink_readpage(page);
+		return afs_symlink_readpage(&folio->page);
 
-	return netfs_readpage(file, page, &afs_req_ops, NULL);
+	return netfs_read_folio(file, folio, &afs_req_ops, NULL);
 }
 
 static void afs_readahead(struct readahead_control *ractl)

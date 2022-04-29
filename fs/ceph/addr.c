@@ -312,9 +312,10 @@ const struct netfs_read_request_ops ceph_netfs_read_ops = {
 	.cleanup		= ceph_readahead_cleanup,
 };
 
-/* read a single page, without unlocking it. */
-static int ceph_readpage(struct file *file, struct page *page)
+/* read a single folio, without unlocking it. */
+static int ceph_read_folio(struct file *file, struct folio *folio)
 {
+	struct page *page = &folio->page;
 	struct inode *inode = file_inode(file);
 	struct ceph_inode_info *ci = ceph_inode(inode);
 	struct ceph_vino vino = ceph_vino(inode);
@@ -339,7 +340,7 @@ static int ceph_readpage(struct file *file, struct page *page)
 	dout("readpage ino %llx.%llx file %p off %llu len %llu page %p index %lu\n",
 	     vino.ino, vino.snap, file, off, len, page, page->index);
 
-	return netfs_readpage(file, page, &ceph_netfs_read_ops, NULL);
+	return netfs_read_folio(file, folio, &ceph_netfs_read_ops, NULL);
 }
 
 static void ceph_readahead(struct readahead_control *ractl)
@@ -1296,7 +1297,7 @@ static ssize_t ceph_direct_io(struct kiocb *iocb, struct iov_iter *iter)
 }
 
 const struct address_space_operations ceph_aops = {
-	.readpage = ceph_readpage,
+	.read_folio = ceph_read_folio,
 	.readahead = ceph_readahead,
 	.writepage = ceph_writepage,
 	.writepages = ceph_writepages_start,
