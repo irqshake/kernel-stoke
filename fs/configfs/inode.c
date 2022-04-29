@@ -32,7 +32,7 @@ static struct lock_class_key default_group_class[MAX_LOCK_DEPTH];
 
 static const struct address_space_operations configfs_aops = {
 	.dirty_folio	= noop_dirty_folio,
-	.readpage	= simple_readpage,
+	.read_folio	= simple_read_folio,
 	.write_begin	= simple_write_begin,
 	.write_end	= simple_write_end,
 };

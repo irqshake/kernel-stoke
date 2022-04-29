@@ -19,7 +19,7 @@
 
 static const struct address_space_operations kernfs_aops = {
 	.dirty_folio	= noop_dirty_folio,
-	.readpage	= simple_readpage,
+	.read_folio	= simple_read_folio,
 	.write_begin	= simple_write_begin,
 	.write_end	= simple_write_end,
 };
