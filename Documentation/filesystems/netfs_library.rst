@@ -31,7 +31,7 @@ access must be provided by the netfs.
 Buffered Read Helpers
 =====================
 
-The library provides a set of read helpers that handle the ->readpage(),
+The library provides a set of read helpers that handle the ->read_folio(),
 ->readahead() and much of the ->write_begin() VM operations and translate them
 into a common call framework.
 
@@ -73,10 +73,10 @@ Three read helpers are provided::
  * void netfs_readahead(struct readahead_control *ractl,
 			const struct netfs_read_request_ops *ops,
 			void *netfs_priv);``
- * int netfs_readpage(struct file *file,
-		      struct page *page,
-		      const struct netfs_read_request_ops *ops,
-		      void *netfs_priv);
+ * int netfs_read_folio(struct file *file,
+			struct folio *folio,
+			const struct netfs_read_request_ops *ops,
+			void *netfs_priv);
  * int netfs_write_begin(struct file *file,
 			 struct address_space *mapping,
 			 loff_t pos,
@@ -99,7 +99,7 @@ for the use of the read helpers:
 
 Both of these values will be stored into the read request structure.
 
-For ->readahead() and ->readpage(), the network filesystem should just jump
+For ->readahead() and ->read_folio(), the network filesystem should just jump
 into the corresponding read helper; whereas for ->write_begin(), it may be a
 little more complicated as the network filesystem might want to flush
 conflicting writes or track dirty data and needs to put the acquired page if an
