@@ -325,9 +325,10 @@ static void afs_req_issue_op(struct netfs_read_subrequest *subreq)
 	}
 }
 
-static int afs_symlink_readpage(struct page *page)
+static int afs_symlink_read_folio(struct folio *folio)
 {
-	struct inode *inode = page->mapping->host;
+	struct page *page = &folio->page;
+	struct inode *inode = folio->mapping->host;
 	struct afs_vnode *vnode = AFS_FS_I(inode);
 	struct afs_read *fsreq;
 	struct key *key;
@@ -401,7 +402,7 @@ static const struct netfs_read_request_ops afs_req_ops = {
 static int afs_read_folio(struct file *file, struct folio *folio)
 {
 	if (!file)
-		return afs_symlink_readpage(&folio->page);
+		return afs_symlink_read_folio(folio);
 
 	return netfs_read_folio(file, folio, &afs_req_ops, NULL);
 }
