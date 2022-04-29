@@ -474,7 +474,7 @@ static int stuffed_readpage(struct gfs2_inode *ip, struct page *page)
  *
  * This is the core of gfs2's readpage. It's used by the internal file
  * reading code as in that case we already hold the glock. Also it's
- * called by gfs2_readpage() once the required lock has been granted.
+ * called by gfs2_read_folio() once the required lock has been granted.
  */
 
 static int __gfs2_readpage(void *file, struct page *page)
@@ -492,7 +492,7 @@ static int __gfs2_readpage(void *file, struct page *page)
 		error = stuffed_readpage(ip, page);
 		unlock_page(page);
 	} else {
-		error = mpage_readpage(page, gfs2_block_map);
+		error = mpage_read_folio(folio, gfs2_block_map);
 	}
 
 	if (unlikely(test_bit(SDF_WITHDRAWN, &sdp->sd_flags)))
@@ -502,17 +502,18 @@ static int __gfs2_readpage(void *file, struct page *page)
 }
 
 /**
- * gfs2_readpage - read a page of a file
+ * gfs2_read_folio - read a folio from a file
  * @file: The file to read
- * @page: The page of the file
+ * @folio: The folio in the file
  *
  * This deals with the locking required. We have to unlock and
- * relock the page in order to get the locking in the right
+ * relock the folio in order to get the locking in the right
  * order.
  */
 
-static int gfs2_readpage(struct file *file, struct page *page)
+static int gfs2_read_folio(struct file *file, struct folio *folio)
 {
+	struct page *page = &folio->page;
 	struct address_space *mapping = page->mapping;
 	struct gfs2_inode *ip = GFS2_I(mapping->host);
 	struct gfs2_holder gh;
@@ -816,7 +817,7 @@ static const struct address_space_operations gfs2_aops = {
 	.dirty_folio = block_dirty_folio,
 	.writepage = gfs2_writepage,
 	.writepages = gfs2_writepages,
-	.readpage = gfs2_readpage,
+	.read_folio = gfs2_read_folio,
 	.readahead = gfs2_readahead,
 	.bmap = gfs2_bmap,
 	.invalidate_folio = gfs2_invalidate_folio,
@@ -830,7 +831,7 @@ static const struct address_space_operations gfs2_aops = {
 static const struct address_space_operations gfs2_jdata_aops = {
 	.writepage = gfs2_jdata_writepage,
 	.writepages = gfs2_jdata_writepages,
-	.readpage = gfs2_readpage,
+	.read_folio = gfs2_read_folio,
 	.readahead = gfs2_readahead,
 	.dirty_folio = jdata_dirty_folio,
 	.bmap = gfs2_bmap,

@@ -1652,10 +1652,10 @@ static int exfat_get_block(struct inode *inode, sector_t iblock,
 	return 0;
 }
 
-static int exfat_readpage(struct file *file, struct page *page)
+static int exfat_read_folio(struct file *file, struct folio *folio)
 {
 	int ret;
-	ret =  mpage_readpage(page, exfat_get_block);
+	ret =  mpage_read_folio(folio, exfat_get_block);
 	return ret;
 }
 
@@ -1842,7 +1842,7 @@ static sector_t _exfat_bmap(struct address_space *mapping, sector_t block)
 
 const struct address_space_operations exfat_aops = {
 	.dirty_folio  = block_dirty_folio,
-	.readpage    = exfat_readpage,
+	.read_folio  = exfat_read_folio,
 	.readahead   = exfat_readahead,
 	.writepage   = exfat_writepage,
 	.writepages  = exfat_writepages,
