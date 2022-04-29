@@ -246,8 +246,9 @@ submit_bio_out:
  * since we dont have write or truncate flows, so no inode
  * locking needs to be held at the moment.
  */
-static int erofs_raw_access_readpage(struct file *file, struct page *page)
+static int erofs_read_folio(struct file *file, struct folio *folio)
 {
+	struct page *page = &folio->page;
 	erofs_off_t last_block;
 	struct bio *bio;
 
@@ -317,7 +318,7 @@ static sector_t erofs_bmap(struct address_space *mapping, sector_t block)
 
 /* for uncompressed (aligned) files and raw access for other files */
 const struct address_space_operations erofs_raw_access_aops = {
-	.readpage = erofs_raw_access_readpage,
+	.read_folio = erofs_read_folio,
 	.readahead = erofs_raw_access_readahead,
 	.bmap = erofs_bmap,
 };
