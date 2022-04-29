@@ -215,20 +215,15 @@ struct netfs_cache_ops {
 };
 
 struct readahead_control;
-extern void netfs_readahead(struct readahead_control *,
-			    const struct netfs_read_request_ops *,
-			    void *);
-extern int netfs_read_folio(struct file *,
-			    struct folio *,
-			    const struct netfs_read_request_ops *,
-			    void *);
-extern int netfs_write_begin(struct file *, struct address_space *,
-			     loff_t, unsigned int, struct page **,
-			     void **,
-			     const struct netfs_read_request_ops *,
-			     void *);
+void netfs_readahead(struct readahead_control *,
+		     const struct netfs_read_request_ops *, void *);
+int netfs_read_folio(struct file *, struct folio *,
+		     const struct netfs_read_request_ops *, void *);
+int netfs_write_begin(struct file *, struct address_space *, loff_t,
+		      unsigned int, struct page **, void **,
+		      const struct netfs_read_request_ops *, void *);
 
-extern void netfs_subreq_terminated(struct netfs_read_subrequest *, ssize_t, bool);
-extern void netfs_stats_show(struct seq_file *);
+void netfs_subreq_terminated(struct netfs_read_subrequest *, ssize_t, bool);
+void netfs_stats_show(struct seq_file *);
 
 #endif /* _LINUX_NETFS_H */
