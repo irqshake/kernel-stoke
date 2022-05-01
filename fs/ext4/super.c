@@ -1262,7 +1262,7 @@ static int bdev_try_to_free_page(struct super_block *sb, struct page *page,
 	if (!page_has_buffers(page))
 		return 0;
 	if (journal)
-		return jbd2_journal_try_to_free_buffers(journal, page,
+		return jbd2_journal_try_to_free_buffers(journal, page_folio(page),
 						wait & ~__GFP_DIRECT_RECLAIM);
 	return try_to_free_buffers(page);
 }
