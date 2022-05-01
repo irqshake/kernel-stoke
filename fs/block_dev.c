@@ -2056,7 +2056,7 @@ static bool blkdev_release_folio(struct folio *folio, gfp_t wait)
 	if (super && super->s_op->bdev_try_to_free_page)
 		return super->s_op->bdev_try_to_free_page(super, &folio->page, wait);
 
-	return try_to_free_buffers(&folio->page);
+	return try_to_free_buffers(folio);
 }
 
 static int blkdev_writepages(struct address_space *mapping,
