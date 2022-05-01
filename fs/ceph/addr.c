@@ -163,17 +163,20 @@ static void ceph_invalidate_folio(struct folio *folio, size_t offset,
 	folio_clear_private(folio);
 }
 
-static int ceph_releasepage(struct page *page, gfp_t gfp)
+static bool ceph_release_folio(struct folio *folio, gfp_t gfp)
 {
-	dout("%p releasepage %p idx %lu (%sdirty)\n", page->mapping->host,
-	     page, page->index, PageDirty(page) ? "" : "not ");
+	struct page *page = &folio->page;
+	struct inode *inode = folio->mapping->host;
+
+	dout("%p release_folio idx %lu (%sdirty)\n",
+	     inode, folio->index, folio_test_dirty(folio) ? "" : "not ");
 
 	if (PageFsCache(page)) {
 		if (!(gfp & __GFP_DIRECT_RECLAIM) || !(gfp & __GFP_FS))
-			return 0;
+			return false;
 		wait_on_page_fscache(page);
 	}
-	return !PagePrivate(page);
+	return !folio_test_private(folio);
 }
 
 static void ceph_netfs_expand_readahead(struct netfs_read_request *rreq)
@@ -1305,7 +1308,7 @@ const struct address_space_operations ceph_aops = {
 	.write_end = ceph_write_end,
 	.dirty_folio = ceph_dirty_folio,
 	.invalidate_folio = ceph_invalidate_folio,
-	.releasepage = ceph_releasepage,
+	.release_folio = ceph_release_folio,
 	.direct_IO = ceph_direct_io,
 };
 
