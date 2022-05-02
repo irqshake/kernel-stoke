@@ -468,29 +468,27 @@ static int stuffed_readpage(struct gfs2_inode *ip, struct page *page)
 
 
 /**
- * __gfs2_readpage - readpage
- * @file: The file to read a page for
- * @page: The page to read
+ * __gfs2_read_folio - read a folio from a file
+ * @file: The file to read
+ * @folio: The folio in the file
  *
- * This is the core of gfs2's readpage. It's used by the internal file
+ * This is the core of gfs2's read_folio. It's used by the internal file
  * reading code as in that case we already hold the glock. Also it's
  * called by gfs2_read_folio() once the required lock has been granted.
  */
 
-static int __gfs2_readpage(void *file, struct page *page)
+static int __gfs2_read_folio(struct file *file, struct folio *folio)
 {
-	struct folio *folio = page_folio(page);
-	struct gfs2_inode *ip = GFS2_I(page->mapping->host);
-	struct gfs2_sbd *sdp = GFS2_SB(page->mapping->host);
-
+	struct inode *inode = folio->mapping->host;
+	struct gfs2_inode *ip = GFS2_I(inode);
+	struct gfs2_sbd *sdp = GFS2_SB(inode);
 	int error;
 
-	if (i_blocksize(page->mapping->host) == PAGE_SIZE &&
-	    !page_has_buffers(page)) {
+	if (i_blocksize(inode) == PAGE_SIZE && !folio_buffers(folio)) {
 		error = iomap_read_folio(folio, &gfs2_iomap_ops);
 	} else if (gfs2_is_stuffed(ip)) {
-		error = stuffed_readpage(ip, page);
-		unlock_page(page);
+		error = stuffed_readpage(ip, &folio->page);
+		folio_unlock(folio);
 	} else {
 		error = mpage_read_folio(folio, gfs2_block_map);
 	}
@@ -527,7 +525,7 @@ static int gfs2_read_folio(struct file *file, struct folio *folio)
 	error = AOP_TRUNCATED_PAGE;
 	lock_page(page);
 	if (page->mapping == mapping && !PageUptodate(page))
-		error = __gfs2_readpage(file, page);
+		error = __gfs2_read_folio(file, folio);
 	else
 		unlock_page(page);
 	gfs2_glock_dq(&gh);
@@ -562,7 +560,7 @@ int gfs2_internal_read(struct gfs2_inode *ip, char *buf, loff_t *pos,
 		amt = size - copied;
 		if (offset + size > PAGE_SIZE)
 			amt = PAGE_SIZE - offset;
-		page = read_cache_page(mapping, index, __gfs2_readpage, NULL);
+		page = read_cache_page(mapping, index, __gfs2_read_folio, NULL);
 		if (IS_ERR(page))
 			return PTR_ERR(page);
 		p = kmap_atomic(page);

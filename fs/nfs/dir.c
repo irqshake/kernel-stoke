@@ -679,9 +679,8 @@ out:
  * We only need to convert from xdr once so future lookups are much simpler
  */
 static
-int nfs_readdir_filler(void *data, struct page* page)
+int nfs_readdir_filler(nfs_readdir_descriptor_t *desc, struct page *page)
 {
-	nfs_readdir_descriptor_t *desc = data;
 	struct inode	*inode = file_inode(desc->file);
 	int ret;
 
@@ -694,11 +693,9 @@ int nfs_readdir_filler(void *data, struct page* page)
 		/* Should never happen */
 		nfs_zap_mapping(inode, inode->i_mapping);
 	}
-	unlock_page(page);
 	return 0;
  error:
 	nfs_readdir_clear_array(page);
-	unlock_page(page);
 	return ret;
 }
 
@@ -712,8 +709,25 @@ void cache_page_release(nfs_readdir_descriptor_t *desc)
 static
 struct page *get_cache_page(nfs_readdir_descriptor_t *desc)
 {
-	return read_cache_page(desc->file->f_mapping, desc->page_index,
-			nfs_readdir_filler, desc);
+	struct address_space *mapping = desc->file->f_mapping;
+	struct page *page;
+	int ret;
+
+	page = find_or_create_page(mapping, desc->page_index,
+				   mapping_gfp_mask(mapping));
+	if (!page)
+		return ERR_PTR(-ENOMEM);
+	if (!PageUptodate(page)) {
+		ClearPageError(page);
+		ret = nfs_readdir_filler(desc, page);
+		if (ret < 0) {
+			unlock_page(page);
+			put_page(page);
+			return ERR_PTR(ret);
+		}
+	}
+	unlock_page(page);
+	return page;
 }
 
 /*
