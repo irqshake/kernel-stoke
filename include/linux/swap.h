@@ -690,6 +690,18 @@ static inline void mem_cgroup_throttle_swaprate(struct mem_cgroup *memcg,
 }
 #endif
 
+static inline void folio_throttle_swaprate(struct folio *folio, gfp_t gfp)
+{
+	/*
+	 * mem_cgroup_try_charge_delay() throttles swaprate internally on
+	 * this kernel.  Upstream callers of this helper use the newer
+	 * folio charge API which does not, and callers here must avoid
+	 * throttling twice.
+	 */
+	(void)folio;
+	(void)gfp;
+}
+
 #ifdef CONFIG_MEMCG_SWAP
 void mem_cgroup_swapout(struct folio *folio, swp_entry_t entry);
 extern int mem_cgroup_try_charge_swap(struct page *page, swp_entry_t entry);
