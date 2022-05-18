@@ -613,12 +613,13 @@ int invalidate_partitions(struct gendisk *disk, struct block_device *bdev)
 unsigned char *read_dev_sector(struct block_device *bdev, sector_t n, Sector *p)
 {
 	struct address_space *mapping = bdev->bd_inode->i_mapping;
-	struct page *page;
+	struct folio *folio;
 
-	page = read_mapping_page(mapping, n >> (PAGE_SHIFT - SECTOR_SHIFT), NULL);
-	if (!IS_ERR(page)) {
-		p->v = page;
-		return (unsigned char *)page_address(page) + offset_in_page(n * SECTOR_SIZE);
+	folio = read_mapping_folio(mapping, n >> (PAGE_SHIFT - SECTOR_SHIFT), NULL);
+	if (!IS_ERR(folio)) {
+		p->v = folio;
+		return (unsigned char *)folio_address(folio) +
+			offset_in_folio(folio, n * SECTOR_SIZE);
 	}
 	p->v = NULL;
 	return NULL;
