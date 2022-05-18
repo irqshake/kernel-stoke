@@ -33,6 +33,7 @@ static inline void *read_part_sector(struct parsed_partitions *state,
 {
 	if (n >= get_capacity(state->bdev->bd_disk)) {
 		state->access_beyond_eod = true;
+		p->v = NULL;
 		return NULL;
 	}
 	return read_dev_sector(state->bdev, n, p);
