@@ -606,7 +606,7 @@ static inline bool is_huge_enabled(struct shmem_sb_info *sbinfo)
 }
 
 /*
- * Like add_to_page_cache_locked, but error if expected item has gone.
+ * Like filemap_add_folio, but error if expected item has gone.
  */
 static int shmem_add_to_page_cache(struct page *page,
 				   struct address_space *mapping,
