@@ -613,6 +613,8 @@ static inline bool folio_contains(struct folio *folio, pgoff_t index)
 }
 
 struct page *find_get_entry(struct address_space *mapping, pgoff_t offset);
+unsigned filemap_get_folios(struct address_space *mapping, pgoff_t *start,
+		pgoff_t end, struct folio_batch *fbatch);
 unsigned find_get_pages_range(struct address_space *mapping, pgoff_t *start,
 			pgoff_t end, unsigned int nr_pages,
 			struct page **pages);
