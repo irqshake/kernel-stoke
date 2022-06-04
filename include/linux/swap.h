@@ -381,7 +381,8 @@ extern int sysctl_min_slab_ratio;
 #endif
 
 extern int page_evictable(struct page *page);
-extern void check_move_unevictable_pages(struct pagevec *pvec);
+void check_move_unevictable_folios(struct folio_batch *fbatch);
+void check_move_unevictable_pages(struct pagevec *pvec);
 
 extern int kswapd_run(int nid);
 extern void kswapd_stop(int nid);
