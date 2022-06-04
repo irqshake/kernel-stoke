@@ -2415,8 +2415,8 @@ static int mpage_process_page_bufs(struct mpage_da_data *mpd,
  */
 static int mpage_map_and_submit_buffers(struct mpage_da_data *mpd)
 {
-	struct pagevec pvec;
-	int nr_pages, i;
+	struct folio_batch fbatch;
+	unsigned nr, i;
 	struct inode *inode = mpd->inode;
 	struct buffer_head *head, *bh;
 	int bpp_bits = PAGE_SHIFT - inode->i_blkbits;
@@ -2430,14 +2430,13 @@ static int mpage_map_and_submit_buffers(struct mpage_da_data *mpd)
 	lblk = start << bpp_bits;
 	pblock = mpd->map.m_pblk;
 
-	pagevec_init(&pvec);
+	folio_batch_init(&fbatch);
 	while (start <= end) {
-		nr_pages = pagevec_lookup_range(&pvec, inode->i_mapping,
-						&start, end);
-		if (nr_pages == 0)
+		nr = filemap_get_folios(inode->i_mapping, &start, end, &fbatch);
+		if (nr == 0)
 			break;
-		for (i = 0; i < nr_pages; i++) {
-			struct page *page = pvec.pages[i];
+		for (i = 0; i < nr; i++) {
+			struct page *page = &fbatch.folios[i]->page;
 
 			bh = head = page_buffers(page);
 			do {
@@ -2459,7 +2458,7 @@ static int mpage_map_and_submit_buffers(struct mpage_da_data *mpd)
 					 */
 					err = mpage_process_page_bufs(mpd, head,
 								      bh, lblk);
-					pagevec_release(&pvec);
+					folio_batch_release(&fbatch);
 					if (err > 0)
 						err = 0;
 					return err;
@@ -2480,11 +2479,11 @@ static int mpage_map_and_submit_buffers(struct mpage_da_data *mpd)
 			/* Page fully mapped - let IO run! */
 			err = mpage_submit_page(mpd, page);
 			if (err < 0) {
-				pagevec_release(&pvec);
+				folio_batch_release(&fbatch);
 				return err;
 			}
 		}
-		pagevec_release(&pvec);
+		folio_batch_release(&fbatch);
 	}
 	/* Extent fully mapped and matches with page boundary. We are done. */
 	mpd->map.m_len = 0;
