@@ -766,24 +766,15 @@ unsigned long shmem_swap_usage(struct vm_area_struct *vma)
 void shmem_unlock_mapping(struct address_space *mapping)
 {
 	struct folio_batch fbatch;
-	pgoff_t indices[PAGEVEC_SIZE];
 	pgoff_t index = 0;
 
 	folio_batch_init(&fbatch);
 	/*
 	 * Minor point, but we might as well stop if someone else SHM_LOCKs it.
 	 */
-	while (!mapping_unevictable(mapping)) {
-		/*
-		 * Avoid pagevec_lookup(): find_get_pages() returns 0 as if it
-		 * has finished, if it hits a row of PAGEVEC_SIZE swap entries.
-		 */
-		if (!find_get_entries(mapping, index, ULONG_MAX, &fbatch,
-				indices))
-			break;
-		index = indices[fbatch.nr - 1] + 1;
-		folio_batch_remove_exceptionals(&fbatch);
-		check_move_unevictable_pages((struct pagevec *)&fbatch);
+	while (!mapping_unevictable(mapping) &&
+	       filemap_get_folios(mapping, &index, ~0UL, &fbatch)) {
+		check_move_unevictable_folios(&fbatch);
 		folio_batch_release(&fbatch);
 		cond_resched();
 	}
