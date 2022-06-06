@@ -943,6 +943,12 @@ static inline int __must_check write_one_page(struct page *page)
 	return folio_write_one(page_folio(page));
 }
 
+#ifdef CONFIG_MIGRATION
+int filemap_migrate_folio(struct address_space *mapping, struct folio *dst,
+		struct folio *src, enum migrate_mode mode);
+#else
+#define filemap_migrate_folio NULL
+#endif
 void page_endio(struct page *page, bool is_write, int err);
 
 /**
