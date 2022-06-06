@@ -2056,7 +2056,7 @@ int migrate_misplaced_transhuge_page(struct mm_struct *mm,
 	new_page->index = page->index;
 	/* flush the cache before copying using the kernel virtual address */
 	flush_cache_range(vma, start, start + HPAGE_PMD_SIZE);
-	migrate_page_copy(new_page, page);
+	folio_migrate_copy(page_folio(new_page), page_folio(page));
 	WARN_ON(PageLRU(new_page));
 
 	/* Recheck the target PMD */
@@ -2064,7 +2064,7 @@ int migrate_misplaced_transhuge_page(struct mm_struct *mm,
 	if (unlikely(!pmd_same(*pmd, entry) || !page_ref_freeze(page, 2))) {
 		spin_unlock(ptl);
 
-		/* Reverse changes made by migrate_page_copy() */
+		/* Reverse changes made by folio_migrate_copy() */
 		if (TestClearPageActive(new_page))
 			SetPageActive(page);
 		if (TestClearPageUnevictable(new_page))
