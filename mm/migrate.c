@@ -923,9 +923,6 @@ static int move_to_new_page(struct page *newpage, struct page *page,
 			 */
 			rc = mapping->a_ops->migrate_folio(mapping,
 					page_folio(newpage), page_folio(page), mode);
-		else if (mapping->a_ops->migratepage)
-			rc = mapping->a_ops->migratepage(mapping, newpage,
-							page, mode);
 		else
 			rc = fallback_migrate_folio(mapping,
 					page_folio(newpage), page_folio(page), mode);

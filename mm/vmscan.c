@@ -1692,7 +1692,7 @@ int __isolate_lru_page(struct page *page, isolate_mode_t mode)
 
 			/*
 			 * Only pages without mappings or that have a
-			 * ->migratepage callback are possible to migrate
+			 * ->migrate_folio callback are possible to migrate
 			 * without blocking. However, we can be racing with
 			 * truncation so it's necessary to lock the page
 			 * to stabilise the mapping as truncation holds
@@ -1703,7 +1703,7 @@ int __isolate_lru_page(struct page *page, isolate_mode_t mode)
 				return ret;
 
 			mapping = page_mapping(page);
-			migrate_dirty = !mapping || mapping->a_ops->migratepage;
+			migrate_dirty = !mapping || mapping->a_ops->migrate_folio;
 			unlock_page(page);
 			if (!migrate_dirty)
 				return ret;
