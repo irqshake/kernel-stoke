@@ -3860,14 +3860,16 @@ static sector_t f2fs_bmap(struct address_space *mapping, sector_t block)
 #ifdef CONFIG_MIGRATION
 #include <linux/migrate.h>
 
-int f2fs_migrate_page(struct address_space *mapping,
-		struct page *newpage, struct page *page, enum migrate_mode mode)
+int f2fs_migrate_folio(struct address_space *mapping,
+		struct folio *dst, struct folio *src, enum migrate_mode mode)
 {
+	struct page *newpage = &dst->page;
+	struct page *page = &src->page;
 	int rc, extra_count;
 	struct f2fs_inode_info *fi = F2FS_I(mapping->host);
 	bool atomic_written = IS_ATOMIC_WRITTEN_PAGE(page);
 
-	BUG_ON(PageWriteback(page));
+	BUG_ON(folio_test_writeback(src));
 
 	/* migrating an atomic written page is safe with the inmem_lock hold */
 	if (atomic_written) {
@@ -3879,8 +3881,7 @@ int f2fs_migrate_page(struct address_space *mapping,
 
 	/* one extra reference was held for atomic_write page */
 	extra_count = atomic_written ? 1 : 0;
-	rc = migrate_page_move_mapping(mapping, newpage,
-				page, extra_count);
+	rc = folio_migrate_mapping(mapping, dst, src, extra_count);
 	if (rc != MIGRATEPAGE_SUCCESS) {
 		if (atomic_written)
 			mutex_unlock(&fi->inmem_lock);
@@ -3895,19 +3896,19 @@ int f2fs_migrate_page(struct address_space *mapping,
 				break;
 			}
 		mutex_unlock(&fi->inmem_lock);
-		put_page(page);
-		get_page(newpage);
+		folio_put(src);
+		folio_get(dst);
 	}
 
-	if (PagePrivate(page)) {
+	if (folio_test_private(src)) {
 		f2fs_set_page_private(newpage, page_private(page));
 		f2fs_clear_page_private(page);
 	}
 
 	if (mode != MIGRATE_SYNC_NO_COPY)
-		migrate_page_copy(newpage, page);
+		folio_migrate_copy(dst, src);
 	else
-		migrate_page_states(newpage, page);
+		folio_migrate_flags(dst, src);
 
 	return MIGRATEPAGE_SUCCESS;
 }
@@ -4062,15 +4063,13 @@ const struct address_space_operations f2fs_dblock_aops = {
 	.write_begin	= f2fs_write_begin,
 	.write_end	= f2fs_write_end,
 	.dirty_folio	= f2fs_dirty_data_folio,
+	.migrate_folio	= f2fs_migrate_folio,
 	.invalidate_folio = f2fs_invalidate_folio,
 	.release_folio	= f2fs_release_folio,
 	.direct_IO	= f2fs_direct_IO,
 	.bmap		= f2fs_bmap,
 	.swap_activate  = f2fs_swap_activate,
 	.swap_deactivate = f2fs_swap_deactivate,
-#ifdef CONFIG_MIGRATION
-	.migratepage    = f2fs_migrate_page,
-#endif
 };
 
 void f2fs_clear_page_cache_dirty_tag(struct page *page)
