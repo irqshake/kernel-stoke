@@ -2106,7 +2106,7 @@ int nfs_migrate_folio(struct address_space *mapping, struct folio *dst,
 	if (!nfs_fscache_release_folio(src, GFP_KERNEL))
 		return -EBUSY;
 
-	return migrate_page(mapping, &dst->page, &src->page, mode);
+	return migrate_folio(mapping, dst, src, mode);
 }
 #endif
 
