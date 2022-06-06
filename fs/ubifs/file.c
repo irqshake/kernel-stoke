@@ -1463,26 +1463,22 @@ static bool ubifs_dirty_folio(struct address_space *mapping,
 }
 
 #ifdef CONFIG_MIGRATION
-static int ubifs_migrate_page(struct address_space *mapping,
-		struct page *newpage, struct page *page, enum migrate_mode mode)
+static int ubifs_migrate_folio(struct address_space *mapping,
+		struct folio *dst, struct folio *src, enum migrate_mode mode)
 {
+	bool private = folio_test_private(src);
 	int rc;
 
-	rc = migrate_page_move_mapping(mapping, newpage, page, 0);
+	rc = filemap_migrate_folio(mapping, dst, src, mode);
 	if (rc != MIGRATEPAGE_SUCCESS)
 		return rc;
 
-	if (PagePrivate(page)) {
-		ClearPagePrivate(page);
-		SetPagePrivate(newpage);
-	}
-
-	if (mode != MIGRATE_SYNC_NO_COPY)
-		migrate_page_copy(newpage, page);
-	else
-		migrate_page_states(newpage, page);
+	if (private)
+		folio_set_private(dst);
 	return MIGRATEPAGE_SUCCESS;
 }
+#else
+#define ubifs_migrate_folio NULL
 #endif
 
 static bool ubifs_release_folio(struct folio *folio, gfp_t unused_gfp_flags)
@@ -1649,10 +1645,8 @@ const struct address_space_operations ubifs_file_address_operations = {
 	.write_end      = ubifs_write_end,
 	.invalidate_folio = ubifs_invalidate_folio,
 	.dirty_folio	= ubifs_dirty_folio,
-#ifdef CONFIG_MIGRATION
-	.migratepage	= ubifs_migrate_page,
-#endif
-	.release_folio    = ubifs_release_folio,
+	.migrate_folio	= ubifs_migrate_folio,
+	.release_folio	= ubifs_release_folio,
 };
 
 const struct inode_operations ubifs_file_inode_operations = {
