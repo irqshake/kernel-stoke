@@ -106,7 +106,7 @@ static int gfs2_writepage(struct page *page, struct writeback_control *wbc)
 		goto out;
 	}
 
-	return nobh_writepage(page, gfs2_get_block_noalloc, wbc);
+	return block_write_full_page(page, gfs2_get_block_noalloc, wbc);
 
 redirty:
 	redirty_page_for_writepage(wbc, page);
