@@ -1402,7 +1402,7 @@ int memory_failure(unsigned long pfn, int flags)
 
 	/*
 	 * Now take care of user space mappings.
-	 * Abort on fail: __delete_from_page_cache() assumes unmapped page.
+	 * Abort on fail: __filemap_remove_folio() assumes unmapped page.
 	 *
 	 * When the raw error page is thp tail page, hpage points to the raw
 	 * page after thp split.
