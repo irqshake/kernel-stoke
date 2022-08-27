@@ -47,6 +47,8 @@ struct kstat {
 	struct timespec64 ctime;
 	struct timespec64 btime;			/* File creation time */
 	u64		blocks;
+	u32		dio_mem_align;
+	u32		dio_offset_align;
 };
 
 #endif
