@@ -339,6 +339,7 @@ extern void lru_note_cost(struct lruvec *lruvec, bool file,
 			  unsigned int nr_pages);
 extern void lru_note_cost_page(struct page *);
 extern void folio_add_lru(struct folio *);
+void folio_add_lru_vma(struct folio *, struct vm_area_struct *);
 extern void lru_cache_add(struct page *);
 extern void activate_page(struct page *);
 void mark_page_accessed(struct page *);
