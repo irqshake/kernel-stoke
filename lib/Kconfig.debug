@@ -672,6 +672,15 @@ config DEBUG_VM_VMACACHE
 
 	  If unsure, say N.
 
+config DEBUG_VM_MAPLE_TREE
+	bool "Debug VM maple trees"
+	depends on DEBUG_VM
+	select DEBUG_MAPLE_TREE
+	help
+	  Enable VM maple tree debugging information and extra validations.
+
+	  If unsure, say N.
+
 config DEBUG_VM_RB
 	bool "Debug VM red-black trees"
 	depends on DEBUG_VM
@@ -780,6 +789,14 @@ config DEBUG_STACKOVERFLOW
 	  corruption, especially if it appears in 'struct thread_info'
 
 	  If in doubt, say "N".
+
+config DEBUG_MAPLE_TREE
+	bool "Debug maple trees"
+	depends on DEBUG_KERNEL
+	help
+	  Enable maple tree debugging information and extra validations.
+
+	  If unsure, say N.
 
 source "lib/Kconfig.kasan"
 
