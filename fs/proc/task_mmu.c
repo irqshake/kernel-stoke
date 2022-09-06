@@ -184,18 +184,12 @@ static void vma_stop(struct proc_maps_private *priv)
 	mmput(mm);
 }
 
-static struct vm_area_struct *
-m_next_vma(struct proc_maps_private *priv, struct vm_area_struct *vma)
-{
-	if (vma == priv->tail_vma)
-		return NULL;
-	return vma->vm_next ?: priv->tail_vma;
-}
-
 static void m_cache_vma(struct seq_file *m, struct vm_area_struct *vma)
 {
+	struct proc_maps_private *priv = m->private;
+
 	if (m->count < m->size)	/* vma is copied successfully */
-		m->version = m_next_vma(m->private, vma) ? vma->vm_end : -1UL;
+		m->version = vma == get_gate_vma(priv->mm) ? -1UL : vma->vm_end;
 }
 
 static void *m_start(struct seq_file *m, loff_t *ppos)
@@ -224,28 +218,30 @@ static void *m_start(struct seq_file *m, loff_t *ppos)
 	}
 
 	hold_task_mempolicy(priv);
-	priv->tail_vma = get_gate_vma(mm);
+	vma_iter_init(&priv->iter, mm, last_addr);
 
 	if (last_addr) {
-		vma = find_vma(mm, last_addr - 1);
-		if (vma && vma->vm_start <= last_addr)
-			vma = m_next_vma(priv, vma);
+		vma = vma_next(&priv->iter);
 		if (vma)
 			return vma;
 	}
 
 	m->version = 0;
 	if (pos < mm->map_count) {
-		for (vma = mm->mmap; pos; pos--) {
+		vma_iter_init(&priv->iter, mm, 0);
+		for (vma = vma_next(&priv->iter); pos; pos--) {
 			m->version = vma->vm_start;
-			vma = vma->vm_next;
+			vma = vma_next(&priv->iter);
 		}
 		return vma;
 	}
 
 	/* we do not bother to update m->version in this case */
-	if (pos == mm->map_count && priv->tail_vma)
-		return priv->tail_vma;
+	if (pos == mm->map_count) {
+		vma = get_gate_vma(mm);
+		if (vma)
+			return vma;
+	}
 
 	vma_stop(priv);
 	return NULL;
@@ -257,9 +253,16 @@ static void *m_next(struct seq_file *m, void *v, loff_t *pos)
 	struct vm_area_struct *next;
 
 	(*pos)++;
-	next = m_next_vma(priv, v);
-	if (!next)
+	if (v == get_gate_vma(priv->mm)) {
 		vma_stop(priv);
+		return NULL;
+	}
+	next = vma_next(&priv->iter);
+	if (!next) {
+		next = get_gate_vma(priv->mm);
+		if (!next)
+			vma_stop(priv);
+	}
 	return next;
 }
 
@@ -935,16 +938,16 @@ static int show_smaps_rollup(struct seq_file *m, void *v)
 {
 	struct proc_maps_private *priv = m->private;
 	struct mem_size_stats mss;
-	struct mm_struct *mm;
+	struct mm_struct *mm = priv->mm;
 	struct vm_area_struct *vma;
-	unsigned long last_vma_end = 0;
+	unsigned long vma_start = 0, last_vma_end = 0;
 	int ret = 0;
+	MA_STATE(mas, &mm->mm_mt, 0, 0);
 
 	priv->task = get_proc_task(priv->inode);
 	if (!priv->task)
 		return -ESRCH;
 
-	mm = priv->mm;
 	if (!mm || !mmget_not_zero(mm)) {
 		ret = -ESRCH;
 		goto out_put_task;
@@ -957,14 +960,19 @@ static int show_smaps_rollup(struct seq_file *m, void *v)
 		goto out_put_mm;
 
 	hold_task_mempolicy(priv);
+	vma = mas_find(&mas, 0);
 
-	for (vma = priv->mm->mmap; vma; vma = vma->vm_next) {
+	if (unlikely(!vma))
+		goto empty_set;
+
+	vma_start = vma->vm_start;
+	do {
 		smap_gather_stats(vma, &mss);
 		last_vma_end = vma->vm_end;
-	}
+	} while ((vma = mas_find(&mas, ULONG_MAX)) != NULL);
 
-	show_vma_header_prefix(m, priv->mm->mmap ? priv->mm->mmap->vm_start : 0,
-			       last_vma_end, 0, 0, 0, 0);
+empty_set:
+	show_vma_header_prefix(m, vma_start, last_vma_end, 0, 0, 0, 0);
 	seq_pad(m, ' ');
 	seq_puts(m, "[rollup]\n");
 
@@ -1239,6 +1247,7 @@ static ssize_t clear_refs_write(struct file *file, const char __user *buf,
 		return -ESRCH;
 	mm = get_task_mm(task);
 	if (mm) {
+		MA_STATE(mas, &mm->mm_mt, 0, 0);
 		struct mmu_notifier_range range;
 		struct clear_refs_private cp = {
 			.type = type,
@@ -1265,7 +1274,7 @@ static ssize_t clear_refs_write(struct file *file, const char __user *buf,
 		}
 		tlb_gather_mmu(&tlb, mm, 0, -1);
 		if (type == CLEAR_REFS_SOFT_DIRTY) {
-			for (vma = mm->mmap; vma; vma = vma->vm_next) {
+			mas_for_each(&mas, vma, ULONG_MAX) {
 				if (!(vma->vm_flags & VM_SOFTDIRTY))
 					continue;
 				up_read(&mm->mmap_sem);
@@ -1291,7 +1300,8 @@ static ssize_t clear_refs_write(struct file *file, const char __user *buf,
 					up_write(&mm->mmap_sem);
 					goto out_mm;
 				}
-				for (vma = mm->mmap; vma; vma = vma->vm_next) {
+				mas_set(&mas, 0);
+				mas_for_each(&mas, vma, ULONG_MAX) {
 					vma->vm_flags &= ~VM_SOFTDIRTY;
 					vma_set_page_prot(vma);
 				}
@@ -1303,8 +1313,7 @@ static ssize_t clear_refs_write(struct file *file, const char __user *buf,
 						0, NULL, mm, 0, -1UL);
 			mmu_notifier_invalidate_range_start(&range);
 		}
-		walk_page_range(mm, 0, mm->highest_vm_end, &clear_refs_walk_ops,
-				&cp);
+		walk_page_range(mm, 0, -1, &clear_refs_walk_ops, &cp);
 		if (type == CLEAR_REFS_SOFT_DIRTY)
 			mmu_notifier_invalidate_range_end(&range);
 		tlb_finish_mmu(&tlb, 0, -1);
@@ -1868,8 +1877,9 @@ static ssize_t reclaim_write(struct file *file, const char __user *buf,
 
 	down_read(&mm->mmap_sem);
 	if (type == RECLAIM_RANGE) {
-		vma = find_vma(mm, start);
-		while (vma) {
+		VMA_ITERATOR(vmi, mm, start);
+
+		for_each_vma(vmi, vma) {
 			if (vma->vm_start > end)
 				break;
 			if (is_vm_hugetlb_page(vma))
@@ -1878,10 +1888,11 @@ static ssize_t reclaim_write(struct file *file, const char __user *buf,
 			walk_page_range(mm, max(vma->vm_start, start),
 					min(vma->vm_end, end),
 					&reclaim_walk_ops, vma);
-			vma = vma->vm_next;
 		}
 	} else {
-		for (vma = mm->mmap; vma; vma = vma->vm_next) {
+		VMA_ITERATOR(vmi, mm, 0);
+
+		for_each_vma(vmi, vma) {
 			if (is_vm_hugetlb_page(vma))
 				continue;
 
