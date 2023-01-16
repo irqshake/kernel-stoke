@@ -226,20 +226,26 @@ __alloc_zeroed_user_highpage(gfp_t movableflags,
 #endif
 
 /**
- * alloc_zeroed_user_highpage_movable - Allocate a zeroed HIGHMEM page for a VMA that the caller knows can move
- * @vma: The VMA the page is to be allocated for
- * @vaddr: The virtual address the page will be inserted into
+ * vma_alloc_zeroed_movable_folio - Allocate a zeroed page for a VMA.
+ * @vma: The VMA the page is to be allocated for.
+ * @vaddr: The virtual address the page will be inserted into.
  *
- * This function will allocate a page for a VMA that the caller knows will
- * be able to migrate in the future using move_pages() or reclaimed
+ * This function will allocate a page suitable for inserting into this
+ * VMA at this virtual address.  It may be allocated from highmem or
+ * the movable zone.  An architecture may provide its own implementation.
+ *
+ * Return: A folio containing one allocated and zeroed page or NULL if
+ * we are out of memory.
  */
-static inline struct page *
-alloc_zeroed_user_highpage_movable(struct vm_area_struct *vma,
-					unsigned long vaddr)
+static inline struct folio *
+vma_alloc_zeroed_movable_folio(struct vm_area_struct *vma,
+			       unsigned long vaddr)
 {
-	return __alloc_zeroed_user_highpage(
+	struct page *page = __alloc_zeroed_user_highpage(
 			__GFP_MOVABLE|__GFP_CMA|__GFP_OFFLINABLE, vma,
 			vaddr);
+
+	return page ? page_folio(page) : NULL;
 }
 
 static inline void clear_highpage(struct page *page)
