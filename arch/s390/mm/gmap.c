@@ -2627,6 +2627,7 @@ int s390_enable_skey(void)
 {
 	struct mm_struct *mm = current->mm;
 	struct vm_area_struct *vma;
+	unsigned long vm_flags;
 	int rc = 0;
 	VMA_ITERATOR(vmi, mm, 0);
 
@@ -2636,12 +2637,15 @@ int s390_enable_skey(void)
 
 	mm->context.uses_skeys = 1;
 	for_each_vma(vmi, vma) {
+		/* Copy vm_flags to avoid partial modifications in ksm_madvise */
+		vm_flags = vma->vm_flags;
 		if (ksm_madvise(vma, vma->vm_start, vma->vm_end,
-				MADV_UNMERGEABLE, &vma->vm_flags)) {
+				MADV_UNMERGEABLE, &vm_flags)) {
 			mm->context.uses_skeys = 0;
 			rc = -ENOMEM;
 			goto out_up;
 		}
+		vm_flags_reset(vma, vm_flags);
 	}
 	mm->def_flags &= ~VM_MERGEABLE;
 
