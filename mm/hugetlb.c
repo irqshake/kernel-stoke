@@ -3710,7 +3710,7 @@ void __unmap_hugepage_range_final(struct mmu_gather *tlb,
 	 * because in the context this is called, the VMA is about to be
 	 * destroyed and the i_mmap_rwsem is held.
 	 */
-	vma->vm_flags &= ~VM_MAYSHARE;
+	vm_flags_clear(vma, VM_MAYSHARE);
 }
 
 void unmap_hugepage_range(struct vm_area_struct *vma, unsigned long start,

@@ -113,8 +113,8 @@ void lima_set_vma_flags(struct vm_area_struct *vma)
 {
 	pgprot_t prot = vm_get_page_prot(vma->vm_flags);
 
-	vma->vm_flags |= VM_MIXEDMAP;
-	vma->vm_flags &= ~VM_PFNMAP;
+	vm_flags_set(vma, VM_MIXEDMAP);
+	vm_flags_clear(vma, VM_PFNMAP);
 	vma->vm_page_prot = pgprot_writecombine(prot);
 }
 
