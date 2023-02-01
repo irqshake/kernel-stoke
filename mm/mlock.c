@@ -355,10 +355,10 @@ static void mlock_vma_pages_range(struct vm_area_struct *vma,
 	if (newflags & VM_LOCKED) {
 		newflags |= VM_IO;
 		newflags = vma_pad_fixup_flags(vma, newflags);
-		vm_flags_reset(vma, newflags);
+		vm_flags_reset_once(vma, newflags);
 	} else {
 		/* Preserve current vma flags (including Android 16K pad bits) */
-		vm_flags_clear(vma, VM_LOCKED_MASK);
+		vm_flags_reset_once(vma, vma->vm_flags & ~VM_LOCKED_MASK);
 	}
 
 	lru_add_drain();
@@ -367,7 +367,7 @@ static void mlock_vma_pages_range(struct vm_area_struct *vma,
 
 	if (newflags & VM_IO) {
 		newflags &= ~VM_IO;
-		vm_flags_reset(vma, newflags);
+		vm_flags_reset_once(vma, newflags);
 	}
 }
 
