@@ -583,6 +583,10 @@ inline int vma_expand(struct ma_state *mas, struct vm_area_struct *vma,
 	if (mas_preallocate(mas, vma, GFP_KERNEL))
 		goto nomem;
 
+	vma_start_write(vma);
+	if (remove_next)
+		vma_start_write(next);
+
 	if (file) {
 		mapping = file->f_mapping;
 		root = &mapping->i_mmap;
@@ -757,6 +761,12 @@ int __vma_adjust(struct vm_area_struct *vma, unsigned long start,
 
 	if (mas_preallocate(&mas, vma, GFP_KERNEL))
 		return -ENOMEM;
+
+	vma_start_write(vma);
+	if (next && (adjust_next || remove_next))
+		vma_start_write(next);
+	if (remove_next == 2)
+		vma_start_write(next_next);
 
 	if (file) {
 		mapping = file->f_mapping;
@@ -3035,6 +3045,7 @@ static int do_brk_flags(struct ma_state *mas, struct vm_area_struct *vma,
 		if (mas_preallocate(mas, vma, GFP_KERNEL))
 			goto unacct_fail;
 
+		vma_start_write(vma);
 		if (vma->anon_vma) {
 			anon_vma_lock_write(vma->anon_vma);
 			anon_vma_interval_tree_pre_update_vma(vma);
