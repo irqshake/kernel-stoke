@@ -247,12 +247,14 @@ static int erofs_init_device(struct erofs_buf *buf, struct super_block *sb,
 			return -ENOMEM;
 	}
 
-	bdev = blkdev_get_by_path(dif->path, FMODE_READ | FMODE_EXCL,
-				  sb->s_type);
-	if (IS_ERR(bdev))
-		return PTR_ERR(bdev);
-	dif->bdev = bdev;
-	dif->dax_dev = fs_dax_get_by_bdev(bdev);
+	if (!sbi->devs->flatdev) {
+		bdev = blkdev_get_by_path(dif->path, FMODE_READ | FMODE_EXCL,
+					  sb->s_type);
+		if (IS_ERR(bdev))
+			return PTR_ERR(bdev);
+		dif->bdev = bdev;
+		dif->dax_dev = fs_dax_get_by_bdev(bdev);
+	}
 
 	dif->blocks = le32_to_cpu(dis->blocks);
 	dif->mapped_blkaddr = le32_to_cpu(dis->mapped_blkaddr);
@@ -285,6 +287,9 @@ static int erofs_scan_devices(struct super_block *sb,
 	}
 	if (!ondisk_extradevs)
 		return 0;
+
+	if (!sbi->devs->extra_devices)
+		sbi->devs->flatdev = true;
 
 	sbi->device_id_mask = roundup_pow_of_two(ondisk_extradevs + 1) - 1;
 	pos = le16_to_cpu(dsb->devt_slotoff) * EROFS_DEVT_SLOT_SIZE;
