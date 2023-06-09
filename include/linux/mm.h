@@ -2518,6 +2518,9 @@ static inline void pgtable_pte_page_dtor(struct page *page)
 	__pte;						\
 })
 
+pte_t *pte_offset_map_nolock(struct mm_struct *mm, pmd_t *pmd,
+			unsigned long addr, spinlock_t **ptlp);
+
 #define pte_unmap_unlock(pte, ptl)	do {		\
 	spin_unlock(ptl);				\
 	pte_unmap(pte);					\

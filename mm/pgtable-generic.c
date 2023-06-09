@@ -10,6 +10,8 @@
 #include <linux/pagemap.h>
 #include <linux/hugetlb.h>
 #include <linux/pgtable.h>
+#include <linux/swap.h>
+#include <linux/swapops.h>
 #include <asm/tlb.h>
 
 /*
@@ -211,3 +213,25 @@ pmd_t pmdp_collapse_flush(struct vm_area_struct *vma, unsigned long address,
 }
 #endif
 #endif /* CONFIG_TRANSPARENT_HUGEPAGE */
+
+pte_t *pte_offset_map_nolock(struct mm_struct *mm, pmd_t *pmd,
+			     unsigned long addr, spinlock_t **ptlp)
+{
+	pmd_t pmdval;
+	pte_t *pte;
+
+	pmdval = pmd_read_atomic(pmd);
+	if (unlikely(pmd_none(pmdval) || is_pmd_migration_entry(pmdval)))
+		return NULL;
+	if (unlikely(pmd_trans_huge(pmdval) || pmd_devmap(pmdval)))
+		return NULL;
+	if (unlikely(pmd_bad(pmdval))) {
+		pmd_clear_bad(pmd);
+		return NULL;
+	}
+
+	pte = pte_offset_map(&pmdval, addr);
+	if (likely(pte))
+		*ptlp = pte_lockptr(mm, &pmdval);
+	return pte;
+}
