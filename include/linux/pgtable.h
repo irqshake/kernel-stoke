@@ -733,6 +733,20 @@ static inline void ptep_modify_prot_commit(struct vm_area_struct *vma,
 #define arch_flush_lazy_mmu_mode()	do {} while (0)
 #endif
 
+#ifndef ptep_get
+static inline pte_t ptep_get(pte_t *ptep)
+{
+	return READ_ONCE(*ptep);
+}
+#endif
+
+#ifndef ptep_get_lockless
+static inline pte_t ptep_get_lockless(pte_t *ptep)
+{
+	return READ_ONCE(*ptep);
+}
+#endif
+
 /*
  * A facility to provide batching of the reload of page tables and
  * other process state with the actual context switch code for
