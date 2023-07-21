@@ -570,6 +570,7 @@ inline int vma_expand(struct ma_state *mas, struct vm_area_struct *vma,
 		if (next->anon_vma && !vma->anon_vma) {
 			int error;
 
+			vma_start_write(vma);
 			anon_vma = next->anon_vma;
 			vma->anon_vma = anon_vma;
 			error = anon_vma_clone(vma, next);
@@ -756,6 +757,7 @@ int __vma_adjust(struct vm_area_struct *vma, unsigned long start,
 		if (exporter && exporter->anon_vma && !importer->anon_vma) {
 			int error;
 
+			vma_start_write(importer);
 			importer->anon_vma = exporter->anon_vma;
 			error = anon_vma_clone(importer, exporter);
 			if (error)
