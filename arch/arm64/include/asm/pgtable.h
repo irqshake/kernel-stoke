@@ -293,6 +293,20 @@ static inline void set_pte_at(struct mm_struct *mm, unsigned long addr,
 	set_pte(ptep, pte);
 }
 
+static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
+			    pte_t *ptep, pte_t pte, unsigned int nr)
+{
+	for (;;) {
+		set_pte_at(mm, addr, ptep, pte);
+		if (--nr == 0)
+			break;
+		ptep++;
+		addr += PAGE_SIZE;
+		pte_val(pte) += PAGE_SIZE;
+	}
+}
+#define set_ptes set_ptes
+
 /*
  * Huge pte definitions.
  */
@@ -875,8 +889,11 @@ extern int kern_addr_valid(unsigned long addr);
 /*
  * On AArch64, the cache coherency is handled via the set_pte_at() function.
  */
-static inline void update_mmu_cache(struct vm_area_struct *vma,
-				    unsigned long addr, pte_t *ptep)
+struct vm_fault;
+
+static inline void update_mmu_cache_range(struct vm_fault *vmf,
+		struct vm_area_struct *vma, unsigned long addr, pte_t *ptep,
+		unsigned int nr)
 {
 	/*
 	 * We don't do anything here, so there's a very small chance of
@@ -884,6 +901,9 @@ static inline void update_mmu_cache(struct vm_area_struct *vma,
 	 * is doing a dsb(ishst), but that penalises the fastpath.
 	 */
 }
+#define update_mmu_cache_range update_mmu_cache_range
+#define update_mmu_cache(vma, addr, ptep) \
+	update_mmu_cache_range(NULL, vma, addr, ptep, 1)
 
 #define update_mmu_cache_pmd(vma, address, pmd) do { } while (0)
 

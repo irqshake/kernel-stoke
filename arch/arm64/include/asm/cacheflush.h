@@ -136,7 +136,7 @@ extern void copy_to_user_page(struct vm_area_struct *, struct page *,
 #define flush_cache_dup_mm(mm) flush_cache_mm(mm)
 
 /*
- * flush_dcache_page is used when the kernel has written to the page
+ * flush_dcache_folio is used when the kernel has written to the page
  * cache page at virtual address page->virtual.
  *
  * If this page isn't mapped (ie, page_mapping == NULL), or it might
@@ -149,6 +149,8 @@ extern void copy_to_user_page(struct vm_area_struct *, struct page *,
  */
 #define ARCH_IMPLEMENTS_FLUSH_DCACHE_PAGE 1
 extern void flush_dcache_page(struct page *);
+extern void flush_dcache_folio(struct folio *);
+#define ARCH_IMPLEMENTS_FLUSH_DCACHE_FOLIO 1
 
 static inline void __flush_icache_all(void)
 {
