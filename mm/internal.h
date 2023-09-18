@@ -387,22 +387,17 @@ folio_within_vma(struct folio *folio, struct vm_area_struct *vma)
 }
 
 /*
- * mlock_vma_page() and munlock_vma_page():
+ * mlock_vma_folio() and munlock_vma_folio():
  * should be called with vma's mmap_lock held for read or write,
  * under page table lock for the pte/pmd being added or removed.
  *
- * mlock is usually called at the end of page_add_*_rmap(),
- * munlock at the end of page_remove_rmap(); but new anon
- * pages are managed by lru_cache_add_inactive_or_unevictable()
- * calling mlock_new_page().
- *
- * @compound is used to include pmd mappings of THPs, but filter out
- * pte mappings of THPs, which cannot be consistently counted: a pte
- * mapping of the THP head cannot be distinguished by the page alone.
+ * mlock is usually called at the end of page_add_*_rmap(), munlock at
+ * the end of page_remove_rmap(); but new anon pages are managed by
+ * lru_cache_add_inactive_or_unevictable() calling mlock_new_page().
  */
 void mlock_folio(struct folio *folio);
 static inline void mlock_vma_folio(struct folio *folio,
-			struct vm_area_struct *vma, bool compound)
+			struct vm_area_struct *vma)
 {
 	/*
 	 * The VM_SPECIAL check here serves two purposes.
@@ -412,23 +407,37 @@ static inline void mlock_vma_folio(struct folio *folio,
 	 *    file->f_op->mmap() is using vm_insert_page(s), when VM_LOCKED may
 	 *    still be set while VM_SPECIAL bits are added: so ignore it then.
 	 */
-	if (unlikely((vma->vm_flags & (VM_LOCKED|VM_SPECIAL)) == VM_LOCKED) &&
-	    (compound || !folio_test_large(folio)))
+	if (unlikely((vma->vm_flags & (VM_LOCKED|VM_SPECIAL)) == VM_LOCKED))
 		mlock_folio(folio);
 }
 
-static inline void mlock_vma_page(struct page *page,
-			struct vm_area_struct *vma, bool compound)
-{
-	mlock_vma_folio(page_folio(page), vma, compound);
-}
 void munlock_page(struct page *page);
-static inline void munlock_vma_page(struct page *page,
-			struct vm_area_struct *vma, bool compound)
+static inline void munlock_vma_folio(struct folio *folio,
+			struct vm_area_struct *vma)
 {
-	if (unlikely(vma->vm_flags & VM_LOCKED) &&
-	    (compound || !PageTransCompound(page)))
-		munlock_page(page);
+	/*
+	 * munlock if the function is called. Ideally, we should only
+	 * do munlock if any page of folio is unmapped from VMA and
+	 * cause folio not fully mapped to VMA.
+	 *
+	 * But it's not easy to confirm that's the situation. So we
+	 * always munlock the folio and page reclaim will correct it
+	 * if it's wrong.
+	 */
+	if (unlikely(vma->vm_flags & VM_LOCKED))
+		munlock_page(&folio->page);
+}
+
+static inline void mlock_vma_page(struct page *page,
+			struct vm_area_struct *vma)
+{
+	mlock_vma_folio(page_folio(page), vma);
+}
+
+static inline void munlock_vma_page(struct page *page,
+			struct vm_area_struct *vma)
+{
+	munlock_vma_folio(page_folio(page), vma);
 }
 void mlock_new_page(struct page *page);
 bool need_mlock_page_drain(int cpu);
@@ -528,9 +537,9 @@ static inline struct file *maybe_unlock_mmap_for_io(struct vm_fault *vmf,
 #else /* !CONFIG_MMU */
 static inline void unmap_mapping_folio(struct folio *folio) { }
 static inline void mlock_vma_page(struct page *page,
-			struct vm_area_struct *vma, bool compound) { }
+			struct vm_area_struct *vma) { }
 static inline void munlock_vma_page(struct page *page,
-			struct vm_area_struct *vma, bool compound) { }
+			struct vm_area_struct *vma) { }
 static inline void mlock_new_page(struct page *page) { }
 static inline bool need_mlock_page_drain(int cpu) { return false; }
 static inline void mlock_page_drain(int cpu) { }

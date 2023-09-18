@@ -2523,7 +2523,7 @@ static void __split_huge_pmd_locked(struct vm_area_struct *vma, pmd_t *pmd,
 		unlock_page_memcg(page);
 
 		/* Above is effectively page_remove_rmap(page, vma, true) */
-		munlock_vma_page(page, vma, true);
+		munlock_vma_folio(page_folio(page), vma);
 	}
 
 	smp_wmb(); /* make pte visible before pmd */
