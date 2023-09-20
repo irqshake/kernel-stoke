@@ -733,8 +733,14 @@ static inline void ptep_modify_prot_commit(struct vm_area_struct *vma,
 #define arch_flush_lazy_mmu_mode()	do {} while (0)
 #endif
 
+#ifndef pte_next_pfn
 #ifndef PFN_PTE_SHIFT
 #define PFN_PTE_SHIFT	PAGE_SHIFT
+#endif
+static inline pte_t pte_next_pfn(pte_t pte)
+{
+	return __pte(pte_val(pte) + (1UL << PFN_PTE_SHIFT));
+}
 #endif
 
 /*
@@ -752,7 +758,7 @@ static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
 			break;
 		ptep++;
 		addr += PAGE_SIZE;
-		pte = __pte(pte_val(pte) + (1UL << PFN_PTE_SHIFT));
+		pte = pte_next_pfn(pte);
 	}
 }
 #endif
