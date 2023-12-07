@@ -1632,7 +1632,7 @@ static int page_trans_huge_map_swapcount(struct page *page, int *total_mapcount,
 	}
 	if (map)
 		ci = lock_cluster(si, offset);
-	for (i = 0; i < HPAGE_PMD_NR; i++) {
+	for (i = 0; i < thp_nr_pages(page); i++) {
 		mapcount = atomic_read(&page[i]._mapcount) + 1;
 		_total_mapcount += mapcount;
 		if (map) {
@@ -1644,7 +1644,7 @@ static int page_trans_huge_map_swapcount(struct page *page, int *total_mapcount,
 	unlock_cluster(ci);
 	if (PageDoubleMap(page)) {
 		map_swapcount -= 1;
-		_total_mapcount -= HPAGE_PMD_NR;
+		_total_mapcount -= thp_nr_pages(page);
 	}
 	mapcount = compound_mapcount(page);
 	map_swapcount += mapcount;

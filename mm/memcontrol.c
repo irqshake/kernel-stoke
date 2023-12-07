@@ -3146,15 +3146,15 @@ void __memcg_kmem_uncharge(struct page *page, int order)
 void mem_cgroup_split_huge_fixup(struct page *head)
 {
 	struct folio *folio = page_folio(head);
-	int i;
+	int i, nr = folio_nr_pages(folio);
 
 	if (mem_cgroup_disabled())
 		return;
 
-	for (i = 1; i < HPAGE_PMD_NR; i++)
+	for (i = 1; i < nr; i++)
 		folio_page(folio, i)->mem_cgroup = folio->mem_cgroup;
 
-	__mod_memcg_state(folio_memcg(folio), MEMCG_RSS_HUGE, -HPAGE_PMD_NR);
+	__mod_memcg_state(folio_memcg(folio), MEMCG_RSS_HUGE, -nr);
 }
 #endif /* CONFIG_TRANSPARENT_HUGEPAGE */
 

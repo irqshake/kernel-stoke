@@ -777,6 +777,16 @@ static inline pte_t ptep_get_lockless(pte_t *ptep)
 }
 #endif
 
+struct vm_fault;
+#ifndef update_mmu_cache_range
+static inline void update_mmu_cache_range(struct vm_fault *vmf,
+		struct vm_area_struct *vma, unsigned long addr, pte_t *ptep,
+		unsigned int nr)
+{
+	update_mmu_cache(vma, addr, ptep);
+}
+#endif
+
 /*
  * A facility to provide batching of the reload of page tables and
  * other process state with the actual context switch code for
