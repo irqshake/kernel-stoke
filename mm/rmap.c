@@ -1196,6 +1196,56 @@ void page_add_new_anon_rmap(struct page *page,
 }
 
 /**
+ * folio_add_new_anon_rmap - add mapping to a new anonymous folio
+ * @folio:	the folio to add mapping to
+ * @vma:	the vm area in which the mapping is added
+ * @address:	the user virtual address mapped
+ *
+ * Same as page_add_anon_rmap but must only be called on *new* folios.
+ * This means the inc-and-test can be bypassed.
+ * The folio does not have to be locked.
+ *
+ * If the folio is PMD-mappable, it is accounted as a THP.  As the folio
+ * is new, it's assumed to be mapped exclusively by a single process.
+ * Smaller large folios are accounted using the per-page PTE mapcount
+ * scheme.
+ */
+void folio_add_new_anon_rmap(struct folio *folio, struct vm_area_struct *vma,
+		unsigned long address)
+{
+	struct page *page = &folio->page;
+	int nr = folio_nr_pages(folio);
+
+	VM_BUG_ON_VMA(address < vma->vm_start ||
+			address + (nr << PAGE_SHIFT) > vma->vm_end, vma);
+	__SetPageSwapBacked(page);
+
+	if (likely(!folio_test_large(folio))) {
+		/* increment count (starts at -1) */
+		atomic_set(&folio->_mapcount, 0);
+	} else if (!folio_test_pmd_mappable(folio)) {
+		int i;
+
+		for (i = 0; i < nr; i++) {
+			struct page *subpage = folio_page(folio, i);
+
+			/* increment count (starts at -1) */
+			atomic_set(&subpage->_mapcount, 0);
+		}
+		/* no entire-folio mapping yet */
+		atomic_set(folio_mapcount_ptr(folio), -1);
+	} else {
+		/* increment count (starts at -1) */
+		atomic_set(compound_mapcount_ptr(page), 0);
+		__inc_node_page_state(page, NR_ANON_THPS);
+	}
+
+	__mod_node_page_state(page_pgdat(page), NR_ANON_MAPPED, nr);
+	/* Local 5.4 has no PageAnonExclusive flag; omit the exclusive mark. */
+	__page_set_anon_rmap(folio, page, vma, address, 1);
+}
+
+/**
  * page_add_file_rmap - add pte mapping to a file page
  * @page:	the page to add the mapping to
  * @vma:	the vm area in which the mapping is added
