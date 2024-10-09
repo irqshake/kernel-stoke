@@ -636,7 +636,7 @@ static int erofs_fc_fill_super(struct super_block *sb, struct fs_context *fc)
 
 static int erofs_fc_get_tree(struct fs_context *fc)
 {
-	return get_tree_bdev(fc, erofs_fc_fill_super);
+	return get_tree_bdev_flags(fc, erofs_fc_fill_super, 0);
 }
 
 static int erofs_fc_reconfigure(struct fs_context *fc)
