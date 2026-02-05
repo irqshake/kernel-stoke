@@ -334,7 +334,7 @@ static int cts_init_pm_fb_notifier(struct chipone_ts_data *cts_data)
 
 #ifdef CFG_CTS_DRM_NOTIFIER
     {
-        int ret = -ENODEV;
+        int ret = -EPROBE_DEFER;
 
         if (active_panel) {
 #ifdef CONFIG_DRM_PANEL_EVENT_NOTIFICATIONS
@@ -414,7 +414,7 @@ static int check_dt(struct device_node *np)
     }
     if (node)
         cts_err("%s: %s not actived", __func__, node->name);
-    return -ENODEV;
+    return -EPROBE_DEFER;
 }
 
 static int check_default_tp(struct device_node *dt, const char *prop)
@@ -1380,7 +1380,7 @@ static void __exit cts_driver_exit(void)
 #endif
 }
 
-module_init(cts_driver_init);
+late_initcall(cts_driver_init);
 module_exit(cts_driver_exit);
 
 #if KERNEL_VERSION(5, 4, 0) <= LINUX_VERSION_CODE
