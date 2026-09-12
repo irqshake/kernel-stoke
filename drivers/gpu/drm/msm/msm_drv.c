@@ -79,6 +79,28 @@ static bool modeset = true;
 MODULE_PARM_DESC(modeset, "Use kernel modesetting [KMS] (1=on (default), 0=disable)");
 module_param(modeset, bool, 0600);
 
+#ifdef CONFIG_TRANSPARENT_HUGEPAGE
+static bool transparent_hugepage = true;
+module_param(transparent_hugepage, bool, 0400);
+MODULE_PARM_DESC(transparent_hugepage, "Use a dedicated tmpfs mount point with Transparent Hugepage enabled (true = default)");
+#else
+#define transparent_hugepage false
+#endif
+
+static void msm_gem_thp_init(struct drm_device *dev)
+{
+	int err;
+
+	if (!transparent_hugepage)
+		return;
+
+	err = drm_gem_huge_mnt_create(dev, "within_size");
+	if (drm_gem_get_huge_mnt(dev))
+		DRM_DEV_INFO(dev->dev, "Using Transparent Hugepage\n");
+	else if (err)
+		dev_warn(dev->dev, "Can't use Transparent Hugepage (%d)\n", err);
+}
+
 /*
  * Util/helpers:
  */
@@ -453,6 +475,8 @@ static int msm_drm_init(struct device *dev, struct drm_driver *drv)
 	dma_set_max_seg_size(dev, DMA_BIT_MASK(32));
 
 	msm_gem_shrinker_init(ddev);
+
+	msm_gem_thp_init(ddev);
 
 	switch (get_mdp_ver(pdev)) {
 	case KMS_MDP4:
