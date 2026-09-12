@@ -4,8 +4,27 @@
  * Author: Rob Clark <robdclark@gmail.com>
  */
 
+#include <linux/swap.h>
+
 #include "msm_drv.h"
 #include "msm_gem.h"
+
+static bool eviction_can_block = true;
+MODULE_PARM_DESC(eviction_can_block, "Enable blocking for GEM buffer to become idle for eviction");
+module_param(eviction_can_block, bool, 0600);
+
+static bool can_block(struct shrink_control *sc)
+{
+	if (!eviction_can_block)
+		return false;
+	return (sc->gfp_mask & __GFP_DIRECT_RECLAIM) ||
+	       (current_is_kswapd() && (sc->gfp_mask & __GFP_KSWAPD_RECLAIM));
+}
+
+static bool wait_for_idle(struct drm_gem_object *obj)
+{
+	return dma_resv_wait_timeout_rcu(obj->resv, true, false, 1000) > 0;
+}
 
 static bool msm_gem_shrinker_lock(struct drm_device *dev, bool *unlock)
 {
@@ -77,10 +96,14 @@ msm_gem_shrinker_scan(struct shrinker *shrinker, struct shrink_control *sc)
 	list_for_each_entry(msm_obj, &priv->inactive_list, mm_list) {
 		if (freed >= sc->nr_to_scan)
 			break;
-		if (is_purgeable(msm_obj)) {
-			msm_gem_purge(&msm_obj->base, OBJ_LOCK_SHRINKER);
-			freed += msm_obj->base.size >> PAGE_SHIFT;
+		if (!is_purgeable(msm_obj))
+			continue;
+		if (!dma_resv_test_signaled_rcu(msm_obj->base.resv, true)) {
+			if (!can_block(sc) || !wait_for_idle(&msm_obj->base))
+				continue;
 		}
+		msm_gem_purge(&msm_obj->base, OBJ_LOCK_SHRINKER);
+		freed += msm_obj->base.size >> PAGE_SHIFT;
 	}
 
 	if (unlock)
