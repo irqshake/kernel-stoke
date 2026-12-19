@@ -1447,7 +1447,7 @@ static int rmnet_frag_checksum_pkt(struct rmnet_frag_descriptor *frag_desc)
 
 		csum_len -= frag_desc->ip_len;
 		/* IPv4 checksum must be valid */
-		if (ip_fast_csum((u8 *)iph, frag_desc->ip_len)) {
+		if (ip_fast_csum((u8 *)iph, iph->ihl)) {
 			priv->stats.csum_sw++;
 			return 0;
 		}
