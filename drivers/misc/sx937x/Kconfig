@@ -1,0 +1,24 @@
+#
+# CapSense(TM) devices
+#
+config SARSENSOR_SX937X
+	tristate "sx937x Programming Driver"
+	help
+	  CapSense devices is the analog system contains the capacitive sensing
+	  hardware. Several hardware algorithms are supported.
+
+config SX937X_USB_CAL
+	bool "Enable sx937x usb calibration"
+	depends on SARSENSOR_SX937X
+	help
+	  Enable Cap-sensor calibration when usb plug.
+
+config SX937X_FLIP_CAL
+	bool "Enable sx937x flip calibration"
+	depends on SARSENSOR_SX937X
+	help
+	  Enable Cap-sensor calibration when flipping.
+
+config SX937X_POWER_SUPPLY_ONLINE
+	bool "Enable sx937x power supply online"
+	depends on SARSENSOR_SX937X

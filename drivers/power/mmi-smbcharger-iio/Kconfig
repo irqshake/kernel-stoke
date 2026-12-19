@@ -1,0 +1,15 @@
+config MMI_SMBCHARGER_IIO
+	tristate "MMI SMB charger IIO driver"
+	default n
+	help
+	  Say Y here if you have the MMI SMB charger IIO driver.
+	  This driver can be built as a module called mmi-smbcharger-iio.
+	  If unsure, say N.
+
+config QG_LEGACY
+	bool "Enable QG legacy support"
+	depends on MMI_SMBCHARGER_IIO
+	default n
+	help
+	  Enable QG legacy support for the MMI SMB charger IIO driver.
+	  If unsure, say N.

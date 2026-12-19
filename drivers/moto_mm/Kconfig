@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0
+config MOTO_MM
+	tristate "Motorola memory management optimizations"
+	default n
+	help
+	  Say Y here to enable Motorola memory management optimizations.
+	  This driver can be built as a module called moto_mm.
+	  If unsure, say N.

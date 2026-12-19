@@ -1,0 +1,13 @@
+ccflags-y += -Wall
+ifneq ($(filter m y,$(CONFIG_MMI_RELAY)),)
+ccflags-y += -DMMI_RELAY_MODULE
+endif
+ifneq ($(filter m y,$(CONFIG_GOODIX_DRM_PANEL_NOTIFICATIONS)),)
+ccflags-y += -DCONFIG_GOODIX_DRM_PANEL_NOTIFICATIONS
+endif
+ifneq ($(filter m y,$(CONFIG_INPUT_MISC_GOODIX_FOD_SOFTDEP)),)
+ccflags-y += -DSOFTDEP_GPIO_PCAL6408
+endif
+
+goodix_fod_mmi-y += gf_spi.o netlink.o platform.o
+obj-$(CONFIG_INPUT_GOODIX_FOD_MMI) += goodix_fod_mmi.o

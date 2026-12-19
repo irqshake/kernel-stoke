@@ -2124,4 +2124,11 @@ config USBPCWATCHDOG
 
 	  Most people will say N.
 
+config WATCHDOGTEST
+	tristate "Motorola watchdog test driver"
+	depends on WATCHDOG
+	help
+	  Say Y here to build the Motorola watchdog test driver.
+	  If unsure, say N.
+
 endif # WATCHDOG

@@ -1,0 +1,7 @@
+ccflags-y += -Wall
+ifneq ($(filter m y,$(CONFIG_VIBRATOR_NOISE_CAMERA)),)
+ccflags-y += -DCONFIG_VIBRATOR_NOISE_CAMERA
+endif
+
+ldo_vibrator_mmi-y += moto_ldo_vibrator.o
+obj-$(CONFIG_LDO_VIBRATOR_MMI) += ldo_vibrator_mmi.o

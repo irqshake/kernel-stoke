@@ -1,0 +1,7 @@
+config MOTO_F_USBNET
+	tristate "Motorola USBNet function driver"
+	default n
+	help
+	  Say Y here if you want to include the Motorola USBNet function
+	  driver, which can be built as a module called moto_f_usbnet.
+	  If unsure, say N.

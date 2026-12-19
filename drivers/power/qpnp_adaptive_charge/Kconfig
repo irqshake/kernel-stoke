@@ -1,0 +1,23 @@
+config QPNP_ADAPTIVE_CHARGE
+	tristate "QPNP adaptive charge driver"
+	default n
+	help
+	  Say Y here if you have the QPNP adaptive charge driver.
+	  This driver can be built as a module called qpnp_adaptive_charge.
+	  If unsure, say N.
+
+config USE_MMI_CHARGER
+	bool "Use MMI charger"
+	depends on QPNP_ADAPTIVE_CHARGE
+	default n
+	help
+	  Use the MMI charger interface for the QPNP adaptive charge driver.
+	  If unsure, say N.
+
+config ADAPTIVE_TOLERANCE_OPTIMIZATION
+	bool "Adaptive tolerance optimization"
+	depends on QPNP_ADAPTIVE_CHARGE
+	default n
+	help
+	  Enable adaptive tolerance optimization for the QPNP adaptive charge driver.
+	  If unsure, say N.
