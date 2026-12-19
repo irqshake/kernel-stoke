@@ -1,0 +1,59 @@
+name: Build kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      DISABLE_WRAPPER: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libelf-dev libssl-dev lld llvm \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+
+      - name: Configure kernel
+        run: |
+          clang --version
+          make O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
+            READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip \
+            HOSTCC=gcc HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            KCFLAGS=-D__ANDROID_COMMON_KERNEL__ \
+            fogos_dev_defconfig
+
+      - name: Build kernel
+        run: |
+          make O=out ARCH=arm64 SUBARCH=arm64 \
+            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
+            READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip \
+            HOSTCC=gcc HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            KCFLAGS=-D__ANDROID_COMMON_KERNEL__ \
+            -j"$(nproc)"
+
+      - name: Upload kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-Image
+          path: out/arch/arm64/boot/Image
+          if-no-files-found: error
