@@ -1,5 +1,5 @@
 config MMI_ANNOTATE
-	tristate "MMI ANNOTATE"
+	bool "MMI ANNOTATE"
 	default n
 	help
 	  Say Y here if you have a mmi annotate compatible

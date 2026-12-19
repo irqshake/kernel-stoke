@@ -1,5 +1,5 @@
 config AW96XX_SAR
-	tristate "AW96XX SAR Driver"
+	bool "AW96XX SAR Driver"
 	depends on INPUT
 	default n
 	help

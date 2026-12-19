@@ -2,7 +2,7 @@
 # CapSense(TM) devices
 #
 config SARSENSOR_SX937X
-	tristate "sx937x Programming Driver"
+	bool "sx937x Programming Driver"
 	help
 	  CapSense devices is the analog system contains the capacitive sensing
 	  hardware. Several hardware algorithms are supported.

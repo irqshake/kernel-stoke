@@ -1,5 +1,5 @@
 config TOUCHSCREEN_ILITEK_V3_MMI
-	tristate "MMI Ilitek V3 Touchscreen"
+	bool "MMI Ilitek V3 Touchscreen"
 	default n
 	help
 	  Say Y here if you have an MMI Ilitek V3 touchscreen connected

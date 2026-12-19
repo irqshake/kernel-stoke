@@ -1,5 +1,5 @@
 config MMI_SYS_TEMP
-	tristate "MMI sys temp driver"
+	bool "MMI sys temp driver"
 	help
 	  Say Y here if you have mmi_sys_temp
 	  support in your system.

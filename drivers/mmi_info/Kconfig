@@ -1,5 +1,5 @@
 config MMI_INFO
-	tristate "MMI INFO"
+	bool "MMI INFO"
 	default n
 	depends on MMI_ANNOTATE
 	help

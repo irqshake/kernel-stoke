@@ -1,7 +1,35 @@
 config TOUCHSCREEN_SYNAPTICS_TCM_MMI
-	tristate "MMI Synaptics TCM touchscreen driver"
+	bool "MMI Synaptics TCM touchscreen driver"
+	depends on I2C || SPI_MASTER
 	default n
 	help
 	  Say Y here if you have an MMI Synaptics TCM touchscreen connected
 	  to your system.
 	  If unsure, say N.
+
+if TOUCHSCREEN_SYNAPTICS_TCM_MMI
+
+choice
+	default TOUCHSCREEN_SYNAPTICS_TCM_MMI_I2C
+	prompt "MMI Synaptics TCM bus module"
+config TOUCHSCREEN_SYNAPTICS_TCM_MMI_I2C
+	bool "I2C"
+	depends on I2C
+	help
+	  Say Y here to use I2C bus for communication.
+
+	  This will configure I2C bus for communicating
+	  with touch controller.
+
+config TOUCHSCREEN_SYNAPTICS_TCM_MMI_SPI
+	bool "SPI"
+	depends on SPI_MASTER
+	help
+	  Say Y here to use SPI bus for communication.
+
+	  This will configure SPI bus for communicating
+	  with touch controller.
+
+endchoice
+
+endif

@@ -1,5 +1,5 @@
 config MOTO_F_USBNET
-	tristate "Motorola USBNet function driver"
+	bool "Motorola USBNet function driver"
 	default n
 	help
 	  Say Y here if you want to include the Motorola USBNet function

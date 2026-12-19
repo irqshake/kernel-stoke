@@ -1,5 +1,5 @@
 config TOUCHSCREEN_CHIPONE_V2_MMI
-	tristate "CHIPONE TDDI V2 Touchscreen"
+	bool "CHIPONE TDDI V2 Touchscreen"
 	default n
 	help
 	  Say Y here if you have a Chipone flash touchscreen connected

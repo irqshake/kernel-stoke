@@ -1,5 +1,5 @@
 config QPNP_ADAPTIVE_CHARGE
-	tristate "QPNP adaptive charge driver"
+	bool "QPNP adaptive charge driver"
 	default n
 	help
 	  Say Y here if you have the QPNP adaptive charge driver.

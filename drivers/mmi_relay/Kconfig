@@ -1,5 +1,5 @@
 config MMI_RELAY
-	tristate "MMI RELAY"
+	bool "MMI RELAY"
 	default n
 	help
 	  Say Y here if you have a mmi relay compatible

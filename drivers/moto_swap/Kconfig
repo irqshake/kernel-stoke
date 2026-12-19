@@ -58,7 +58,7 @@ config HYBRIDSWAP_ASYNC_COMPRESS
 	  for compress anon pages.
 
 config MOTO_SWAP
-	tristate "Motorola Hybridswap driver"
+	bool "Motorola Hybridswap driver"
 	depends on HYBRIDSWAP_ZRAM
 	default n
 	help

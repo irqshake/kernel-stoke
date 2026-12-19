@@ -1,5 +1,5 @@
 config LDO_VIBRATOR_MMI
-	tristate "ldo vibrator driver"
+	bool "ldo vibrator driver"
 	default n
 	help
 	  Say Y here if you have a ldo vibrator mmi compatible

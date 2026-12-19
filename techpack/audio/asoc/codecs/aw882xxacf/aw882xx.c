@@ -35,6 +35,8 @@
 #include "aw_log.h"
 #include "aw_dsp.h"
 
+static int aw882xx_hw_reset(struct aw882xx *aw882xx);
+
 #define AW882XX_DRIVER_VERSION "v1.9.0.9"
 #define AW882XX_I2C_NAME "aw882xxacf_smartpa"
 
@@ -2634,7 +2636,7 @@ static int aw882xx_parse_dt(struct device *dev, struct aw882xx *aw882xx,
 	return 0;
 }
 
-int aw882xx_hw_reset(struct aw882xx *aw882xx)
+static int aw882xx_hw_reset(struct aw882xx *aw882xx)
 {
 	aw_dev_info(aw882xx->dev, "enter");
 

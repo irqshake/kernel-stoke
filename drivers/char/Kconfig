@@ -592,7 +592,7 @@ config VIRTIO_FASTRPC
 	  fastrpc.
 
 config MSM_RDBG
-	tristate "QTI Remote debug driver"
+	bool "QTI Remote debug driver"
 	help
 	  Implements a shared memory based transport mechanism that allows
 	  for a debugger running on a host PC to communicate with a remote

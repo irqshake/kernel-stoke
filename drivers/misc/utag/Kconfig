@@ -2,7 +2,7 @@
 # UTAGS Driver
 #
 config MOTO_UTAGS
-	tristate "Moto UTAGS driver"
+	bool "Moto UTAGS driver"
 	help
 	  Say Y here if you have UTAGS
 	  defined in your system.

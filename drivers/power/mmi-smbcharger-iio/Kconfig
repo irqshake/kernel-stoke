@@ -1,5 +1,5 @@
 config MMI_SMBCHARGER_IIO
-	tristate "MMI SMB charger IIO driver"
+	bool "MMI SMB charger IIO driver"
 	default n
 	help
 	  Say Y here if you have the MMI SMB charger IIO driver.

@@ -1,5 +1,5 @@
 config INPUT_MISC_FPC1020
-	tristate "MMI FPC fingerprint sensor"
+	bool "MMI FPC fingerprint sensor"
 	default n
 	help
 	  Say Y here if you wish to include support for MMI FPC fingerprint sensor.

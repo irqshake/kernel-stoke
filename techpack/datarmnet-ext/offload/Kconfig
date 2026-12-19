@@ -3,8 +3,8 @@
 #
 
 menuconfig RMNET_OFFLOAD
-    tristate "Rmnet offload support"
-    default m
+    bool "Rmnet offload support"
+    default y
     depends on RMNET_CORE
     ---help---
         Offload support for the RmNet driver

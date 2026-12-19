@@ -103,7 +103,8 @@ struct FPS_data {
 	unsigned int enabled;
 	unsigned int state;
 	struct notifier_block   relay_notif;
-} *fpsData;
+};
+static struct FPS_data *fpsData;
 #endif
 static void gf_enable_irq(struct gf_dev *gf_dev)
 {
@@ -160,7 +161,7 @@ static struct FPS_data *FPS_init(struct device *dev)
 	return mdata;
 }
 
-void FPS_notify(unsigned long stype, int state)
+static void FPS_notify(unsigned long stype, int state)
 {
 	struct FPS_data *mdata = fpsData;
 

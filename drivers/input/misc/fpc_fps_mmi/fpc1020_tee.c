@@ -37,7 +37,8 @@ struct FPS_data {
 	unsigned int enabled;
 	unsigned int state;
 	struct blocking_notifier_head nhead;
-} *fpsData;
+};
+static struct FPS_data *fpsData;
 
 struct FPS_data *FPS_init(struct device *dev)
 {
@@ -95,7 +96,7 @@ int FPS_unregister_notifier(struct notifier_block *nb,
 }
 EXPORT_SYMBOL_GPL(FPS_unregister_notifier);
 
-void FPS_notify(unsigned long stype, int state)
+static void FPS_notify(unsigned long stype, int state)
 {
 	struct FPS_data *mdata = fpsData;
 
