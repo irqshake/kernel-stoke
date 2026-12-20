@@ -1,4 +1,5 @@
 ccflags-y += -Wall
+ccflags-y += -Wno-frame-larger-than
 ccflags-y += -I$(srctree)/include/linux/input/awinic
 ccflags-y += -I$(srctree)/drivers/base
 ifneq ($(filter m y,$(CONFIG_AW96XX_POWER_SUPPLY_ONLINE)),)

@@ -544,6 +544,7 @@ static void do_selftest(struct cts_oem_data *oem_data)
     }
 }
 
+#if !defined(CFG_CTS_FOR_GKI) || LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
 static int dump_tsdata_row_to_buffer(char *buf, size_t size, const u16 *data,
     int cols, const char *prefix, const char *suffix, char seperator)
 {
@@ -564,6 +565,7 @@ static int dump_tsdata_row_to_buffer(char *buf, size_t size, const u16 *data,
 
     return count;
 }
+#endif
 
 static int dump_tsdata_to_csv_file(const char *filepath,
     int flags, const u16 *data, int frames, int rows, int cols, int hw_cols)
@@ -635,11 +637,12 @@ static void dump_tsdata_to_seq_file(struct seq_file *m,
 
     for (r = 0; r < rows; r++) {
         char linebuf[256];
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
         int len;
 
         len = dump_tsdata_row_to_buffer(linebuf, sizeof(linebuf),
             data, cols, NULL, "\n", ',');
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
+
         (void) len;
 #endif
         seq_puts(m, linebuf);
@@ -648,6 +651,7 @@ static void dump_tsdata_to_seq_file(struct seq_file *m,
     }
 }
 
+#if !defined(CFG_CTS_FOR_GKI) || LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
 static int dump_comp_cap_row_to_buffer(char *buf, size_t size, const u8 *cap,
     int cols, const char *prefix, const char *suffix, char seperator)
 {
@@ -668,6 +672,7 @@ static int dump_comp_cap_row_to_buffer(char *buf, size_t size, const u8 *cap,
 
     return count;
 }
+#endif
 
 static int dump_comp_cap_to_csv_file(const char *filepath,
         int flags, const u8 *cap, int rows, int cols, int hw_cols)
@@ -726,13 +731,13 @@ static void dump_comp_cap_to_seq_file(struct seq_file *m,
     int r;
 
     for (r = 0; r < rows; r++) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
         char linebuf[256];
         int len;
 
         len = dump_comp_cap_row_to_buffer(linebuf, sizeof(linebuf),
             data, cols, NULL, "\n", ',');
         seq_puts(m, linebuf);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
         (void) len;
 #endif
         data += hw_cols;
@@ -1341,10 +1346,14 @@ static int cts_factory_test_show(struct seq_file *m, void *v)
     const struct firmware *limit_fw = NULL;
     struct cts_limit limit;
     char header[7] = {'C', 'h', 'i', 'p', 'o', 'n', 'e'};
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
     int normal_rawdata_frames;
+#endif
     int normal_rawdata_min;
     int normal_rawdata_max;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
     int normal_noise_frames;
+#endif
     int normal_noise_max;
     int normal_open_min;
     int normal_short_min;
@@ -1415,14 +1424,14 @@ static int cts_factory_test_show(struct seq_file *m, void *v)
     cts_info("gstrlp_noise_frames   : %d", limit.gstrlp_noise_frames);
     cts_info("gstrlp_noise_max      : %d", limit.gstrlp_noise_max);
 
-    normal_rawdata_frames = limit.normal_rawdata_frames;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
+    normal_rawdata_frames = limit.normal_rawdata_frames;
     (void) normal_rawdata_frames;
 #endif
     normal_rawdata_min = limit.normal_rawdata_min;
     normal_rawdata_max = limit.normal_rawdata_max;
-    normal_noise_frames = limit.normal_noise_frames;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5,15,0)
+    normal_noise_frames = limit.normal_noise_frames;
     (void)normal_noise_frames;
 #endif
     normal_noise_max = limit.normal_noise_max;
