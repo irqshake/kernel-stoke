@@ -28,12 +28,12 @@ static struct device *g_fsm_pdev = NULL;
 #include "fsm_misc.c"
 //#include "fsm_codec.c"
 
-void fsm_mutex_lock()
+void fsm_mutex_lock(void)
 {
     mutex_lock(&g_fsm_mutex);
 }
 
-void fsm_mutex_unlock()
+void fsm_mutex_unlock(void)
 {
     mutex_unlock(&g_fsm_mutex);
 }
@@ -357,15 +357,12 @@ static void fsm_work_monitor(struct work_struct *work)
 {
     fsm_config_t *cfg = fsm_get_config();
     fsm_dev_t *fsm_dev;
-    //int ret;
 
     fsm_dev = container_of(work, struct fsm_dev, monitor_work.work);
     if (!cfg || cfg->skip_monitor || !fsm_dev) {
         return;
     }
-    fsm_mutex_lock();
-    //ret = fsm_dev_recover(fsm_dev);
-    fsm_mutex_unlock();
+
     if (fsm_dev->rec_count >= 5) { // 5 time max
         pr_addr(warning, "recover max time, stop it");
         return;
@@ -380,17 +377,12 @@ static void fsm_work_interrupt(struct work_struct *work)
 {
     fsm_config_t *cfg = fsm_get_config();
     fsm_dev_t *fsm_dev;
-    //int ret;
 
     fsm_dev = container_of(work, struct fsm_dev, interrupt_work.work);
     if (!cfg || cfg->skip_monitor || !fsm_dev) {
         return;
     }
-    fsm_mutex_lock();
-    //ret = fsm_dev_recover(fsm_dev);
-    //fsm_get_spkr_tempr(fsm_dev);
 
-    fsm_mutex_unlock();
 }
 
 static int fsm_request_irq(fsm_dev_t *fsm_dev)

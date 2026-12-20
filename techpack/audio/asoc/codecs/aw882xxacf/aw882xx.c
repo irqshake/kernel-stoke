@@ -46,7 +46,9 @@ static int aw882xx_hw_reset(struct aw882xx *aw882xx);
 static unsigned int g_aw882xx_dev_cnt = 0;
 static unsigned int g_print_dbg = 0;
 static unsigned int g_algo_rx_en = false;
+#ifdef CONFIG_AW882XX_ALGO_BIN_PARAMS
 static unsigned int g_algo_tx_en = false;
+#endif
 static unsigned int g_algo_copp_en = false;
 #ifdef AW_SPIN_ENABLE
 static unsigned int g_spin_value = 0;
@@ -1242,7 +1244,9 @@ static int aw882xx_set_tx_en(struct snd_kcontrol *kcontrol,
 	if (ret)
 		aw_dev_err(aw882xx->dev, "dsp_msg error, ret=%d", ret);
 
+#ifdef CONFIG_AW882XX_ALGO_BIN_PARAMS
 	g_algo_tx_en = ctrl_value;
+#endif
 	aw_dev_info(aw882xx->dev, "set value %d", ctrl_value);
 	return 0;
 }
