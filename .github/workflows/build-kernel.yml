@@ -11,25 +11,41 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       DISABLE_WRAPPER: "1"
+      CCACHE_MAXSIZE: "2G"
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install build dependencies
+        id: deps
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison flex libelf-dev libssl-dev lld llvm \
+            bc bison flex libelf-dev libssl-dev lld llvm ccache \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          echo "compiler=$(clang --version | head -n1 | tr -cd 'A-Za-z0-9._-')" >> "$GITHUB_OUTPUT"
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-${{ hashFiles('arch/arm64/configs/fogos_dev_defconfig') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-${{ hashFiles('arch/arm64/configs/fogos_dev_defconfig') }}
+            ${{ runner.os }}-${{ steps.deps.outputs.compiler }}
+          max-size: 2G
 
       - name: Configure kernel
         run: |
           clang --version
           make O=out ARCH=arm64 SUBARCH=arm64 \
-            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            CC="ccache clang" LD=ld.lld AR=llvm-ar NM=llvm-nm \
             OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip \
-            HOSTCC=gcc HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
+            HOSTCC="ccache gcc" HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
@@ -40,10 +56,10 @@ jobs:
       - name: Build kernel
         run: |
           make O=out ARCH=arm64 SUBARCH=arm64 \
-            CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
+            CC="ccache clang" LD=ld.lld AR=llvm-ar NM=llvm-nm \
             OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump \
             READELF=llvm-readelf OBJSIZE=llvm-size STRIP=llvm-strip \
-            HOSTCC=gcc HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
+            HOSTCC="ccache gcc" HOSTCXX=g++ HOSTLD=ld HOSTAR=ar HOSTNM=nm \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
