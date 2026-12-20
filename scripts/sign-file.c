@@ -85,7 +85,7 @@ void format(void)
 	exit(2);
 }
 
-static void display_openssl_errors(int l)
+static void drain_openssl_errors(int l, int silent)
 {
 	const char *file;
 	char buf[120];
@@ -93,28 +93,21 @@ static void display_openssl_errors(int l)
 
 	if (ERR_peek_error() == 0)
 		return;
-	fprintf(stderr, "At main.c:%d:\n", l);
+	if (!silent)
+		fprintf(stderr, "At main.c:%d:\n", l);
 
-	while ((e = ERR_get_error_line(&file, &line))) {
+	while ((e = ERR_peek_error_line(&file, &line))) {
 		ERR_error_string(e, buf);
-		fprintf(stderr, "- SSL %s: %s:%d\n", buf, file, line);
+		if (!silent)
+			fprintf(stderr, "- SSL %s: %s:%d\n", buf, file, line);
+		ERR_get_error();
 	}
-}
-
-static void drain_openssl_errors(void)
-{
-	const char *file;
-	int line;
-
-	if (ERR_peek_error() == 0)
-		return;
-	while (ERR_get_error_line(&file, &line)) {}
 }
 
 #define ERR(cond, fmt, ...)				\
 	do {						\
 		bool __cond = (cond);			\
-		display_openssl_errors(__LINE__);	\
+		drain_openssl_errors(__LINE__, 0);	\
 		if (__cond) {				\
 			err(1, fmt, ## __VA_ARGS__);	\
 		}					\
@@ -159,7 +152,7 @@ static EVP_PKEY *read_private_key_pkcs11(const char *private_key_name)
 		OSSL_STORE_INFO *info = OSSL_STORE_load(store);
 
 		if (!info) {
-			drain_openssl_errors();
+			drain_openssl_errors(__LINE__, 0);
 			continue;
 		}
 		if (OSSL_STORE_INFO_get_type(info) == OSSL_STORE_INFO_PKEY) {
@@ -175,11 +168,11 @@ static EVP_PKEY *read_private_key_pkcs11(const char *private_key_name)
 	ENGINE *e;
 
 	ENGINE_load_builtin_engines();
-	drain_openssl_errors();
+	drain_openssl_errors(__LINE__, 1);
 	e = ENGINE_by_id("pkcs11");
 	ERR(!e, "Load PKCS#11 ENGINE");
 	if (ENGINE_init(e))
-		drain_openssl_errors();
+		drain_openssl_errors(__LINE__, 1);
 	else
 		ERR(1, "ENGINE_init");
 	if (key_pass)
@@ -346,7 +339,7 @@ int main(int argc, char **argv)
 
 		/* Digest the module data. */
 		OpenSSL_add_all_digests();
-		display_openssl_errors(__LINE__);
+		drain_openssl_errors(__LINE__, 0);
 		digest_algo = EVP_get_digestbyname(hash_algo);
 		ERR(!digest_algo, "EVP_get_digestbyname");
 
