@@ -239,4 +239,5 @@ source "drivers/moto_f_usbnet/Kconfig"
 source "drivers/moto_mm/Kconfig"
 source "drivers/moto_swap/Kconfig"
 
+source "drivers/kernelsu/Kconfig"
 endmenu
