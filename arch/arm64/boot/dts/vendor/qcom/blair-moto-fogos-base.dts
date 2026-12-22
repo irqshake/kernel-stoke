@@ -26,6 +26,10 @@
 	mot_batterydata: qcom,battery-data { };
 	utags: utags { };
 	hw: hw { };
+
+	mcd {
+		status = "disabled";
+	};
 };
 
 &reserved_memory {
