@@ -5,7 +5,7 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current tip at the time of writing: 211e0490db91
+Current code tip at the time of writing: 5b2c7e7681a6
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
 
@@ -16,7 +16,10 @@ The backport contains:
   - the individual SPF-revert and config cleanup commits;
   - the folio helper and page-cache/readahead folio conversion commits;
   - the iomap_iter prerequisite series and the iomap folio conversions
-    leading up to readahead/readpage conversion (3aa9c659bf82);
+    through readahead/readpage (3aa9c659bf82) and page mkwrite, write and
+    zero paths (9c4ce08dd211);
+  - large-folio mapping support helpers (mapping_set_large_folios() and
+    mapping_large_folio_support());
   - only the non-iomap prerequisite helpers that were actually needed by
     those iomap commits.
 
@@ -72,11 +75,17 @@ Intentional omissions and deferred work
 
 4. Large-folio page-cache support
 
-   Large-folio page-cache infrastructure remains deferred.  The current
-   iomap/readahead conversion operates on order-0 folios unless a future
-   prerequisite adds large-folio mapping support.  The filesystem
-   ->readahead callers, read_pages() folio cleanup, and large-folio
-   readahead conversion are not yet complete.
+   The address_space support flag and helpers are now present:
+   AS_LARGE_FOLIO_SUPPORT, mapping_set_large_folios(), and
+   mapping_large_folio_support().  They were ported through upstream
+   commits 01c70267053d (77ee97c15460), 6f4d2f9770cf (3e3de03f5226),
+   ff36da69bc90 (b8d3966ae19b), and ed2145c474c9 (1d71051e74f2).  tmpfs
+   inodes advertise large-folio support as upstream does.
+
+   Actual large-folio page-cache allocation and multi-index handling remain
+   deferred.  The current iomap/readahead conversion still operates on
+   order-0 folios.  The filesystem ->readahead callers, read_pages() folio
+   cleanup, and large-folio readahead conversion are not yet complete.
 
 5. Empty signed commits
 
@@ -107,6 +116,15 @@ Intentional omissions and deferred work
     handling, inline-data guard, and the mkwrite path needed by the current
     XFS code.
 
+  - ea0f843aa794 was adapted as 141c66299ea1 while preserving the local
+    iomap_page_create() call in the non-buffer-head mkwrite path needed by
+    the current XFS/private iomap_page code.
+
+  - d454ab82bc7f (79962444d180), a25def1fe568 (b847ff485251),
+    bc6123a84a71 (d325f643795f), and 9c4ce08dd211 (5b2c7e7681a6) applied
+    cleanly once mapping_large_folio_support() and its folio helpers were
+    present.
+
   - e15710bf0406 and related block prerequisites were ported as needed by
     iomap.  02992df822e7 was ported as 04c9a6275e1e to restore the
     !CONFIG_BLK_DEV_ZONED blk_queue_zone_is_seq()/blk_queue_zone_no()
@@ -136,8 +154,10 @@ Validation and next steps
 -------------------------
 
 Validation for the current milestone:
-  - GitHub Actions run 51088858451 completed successfully;
-  - kernel-Image artifact was produced;
+  - the latest previously validated checkpoint is GitHub Actions run
+    51119429776 (head 1d71051e74f2); the batch through 5b2c7e7681a6 is
+    validated by a fresh build-kernel workflow run after pushing;
+  - kernel-Image artifact is produced by the workflow;
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
@@ -145,9 +165,14 @@ Validation for the current milestone:
 
 Next steps:
   - continue the chronological iomap folio conversion chain after
-    3aa9c659bf82;
+    9c4ce08dd211 (the remaining list includes 589110e897ff and
+    60d8231089f0, plus the writeback-lift-dependent 6e478521df53,
+    926550362d60, 81d4782a741b, and e735c0079465);
   - port missing upstream prerequisites rather than inventing local fixes;
-  - keep the writeback-lift/XFS and DAX/fsdax chains deferred unless a
-    target commit truly requires them;
+  - under the expanded full-conversion plan, reopen the deferred
+    writeback-lift/XFS and DAX/fsdax chains when their conversions are
+    reached instead of leaving them permanently skipped;
+  - then proceed to large-folio page-cache support, maple tree, MGLRU,
+    per-VMA locks, and full-tree folio conversion in validated batches;
   - re-run CI after every batch and update this file when a documented
     limitation changes.
