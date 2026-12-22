@@ -5,7 +5,7 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current validated code tip at the time of writing: abc7b00e083d
+Current validated code tip at the time of writing: 92ee9319be40
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
 
@@ -24,6 +24,8 @@ The backport contains:
     (c5b4dff5fcf3 and abc7b00e083d);
   - large-folio mapping support helpers (mapping_set_large_folios() and
     mapping_large_folio_support());
+  - large-folio readahead allocation (d1aa99dcb78d and 4bce56225fd6) and
+    VM_HUGEPAGE mmap readahead support (92ee9319be40);
   - only the non-iomap prerequisite helpers that were actually needed by
     those iomap commits.
 
@@ -93,10 +95,19 @@ Intentional omissions and deferred work
    ff36da69bc90 (b8d3966ae19b), and ed2145c474c9 (1d71051e74f2).  tmpfs
    inodes advertise large-folio support as upstream does.
 
-   Actual large-folio page-cache allocation and multi-index handling remain
-   deferred.  The current iomap/readahead conversion still operates on
-   order-0 folios.  The filesystem ->readahead callers, read_pages() folio
-   cleanup, and large-folio readahead conversion are not yet complete.
+   Large-folio readahead allocation is now present.  Upstream
+   793917d997df (d1aa99dcb78d) adds ra_alloc_folio() and
+   page_cache_ra_order(), 56a4d67c264e (4bce56225fd6) exports
+   page_cache_ra_order() and switches mmap read-around to it, and
+   4687fdbb805a (92ee9319be40) adds VM_HUGEPAGE-triggered PMD readahead.
+   The ondemand readahead path can allocate large folios when the mapping
+   advertises large-folio support, falling back to do_page_cache_ra() when
+   the allocation or add fails.
+
+   Complete large-folio page-cache conversion remains deferred:
+   page_cache_ra_unbounded() still allocates order-0 folios, and the
+   generic page-cache lookup, truncate, migration, and multi-index paths
+   still need the remaining upstream folio conversions.
 
 5. Empty signed commits
 
@@ -168,6 +179,20 @@ Intentional omissions and deferred work
     This tree's older mm/swap.c and mm/util.c callers were updated to match;
     mm/memcontrol.c still uses folio_test_transhuge().
 
+  - 793917d997df (d1aa99dcb78d) applied cleanly to this tree's readahead
+    implementation, which keeps a local skip_page parameter on read_pages().
+
+  - 56a4d67c264e (4bce56225fd6) adapts the mm/filemap.c hunk to this tree's
+    CONFIG_MMAP_READAROUND_LIMIT-aware do_sync_mmap_readahead(), preserving
+    the local ra_pages calculation while switching the final call to
+    page_cache_ra_order().  The mm/internal.h and mm/readahead.c hunks apply
+    as upstream.
+
+  - 4687fdbb805a (92ee9319be40) inserts the VM_HUGEPAGE branch into this
+    tree's CONFIG_MMAP_READAROUND_LIMIT-aware do_sync_mmap_readahead() after
+    the local ra_pages declarations, preserving the existing mmap
+    read-around path.
+
   - 4f0f586bf0c8 (const list_sort callbacks) remains skipped, so
     iomap_ioend_compare() retains non-const list_head arguments.
 
@@ -203,20 +228,22 @@ Validation and next steps
 -------------------------
 
 Validation for the current milestone:
-  - GitHub Actions run 51146241008 completed successfully on abc7b00e083d;
+  - GitHub Actions run 51162248582 completed successfully on
+    92ee9319be40;
   - kernel-Image artifact is produced by the workflow;
-  - an earlier run 51143170803 on 578aab840582 failed on the missing
-    folio_test_large() declaration and was fixed by porting 9c3252152e8a
-    and a1efe484dd8c;
+  - earlier runs 51160232742 (79db024bc43a) and 51146241008
+    (abc7b00e083d) completed successfully, while run 51143170803 on
+    578aab840582 failed on the missing folio_test_large() declaration and
+    was fixed by porting 9c3252152e8a and a1efe484dd8c;
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
     arch/arm64/configs/vendor/fogos_stock-config were not touched.
 
 Next steps:
-  - continue the iomap and folio conversion chain after 8fec070895a7,
-    including remaining fs ->readahead callers and large-folio page-cache
-    conversion;
+  - continue large-folio page-cache conversion: page_cache_ra_unbounded(),
+    read_pages() cleanup, generic filemap/truncate/migration/multi-index
+    handling, and remaining fs ->readahead callers;
   - port missing upstream prerequisites rather than inventing local fixes;
   - under the expanded full-conversion plan, reopen the deferred DAX/fsdax
     chain when its conversions are reached;
