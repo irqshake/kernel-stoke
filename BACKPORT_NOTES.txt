@@ -1,0 +1,153 @@
+Linux 5.4 folio / iomap backport notes
+======================================
+
+This file records the status and intentional differences of the upstream
+folio and iomap backport on the folio / folio-iomap branches.  Per-commit
+details remain in each commit's "Backport note:" trailer.
+
+Current tip at the time of writing: 211e0490db91
+Branches: folio and folio-iomap (kept in sync after validation)
+CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
+
+Scope
+-----
+
+The backport contains:
+  - the individual SPF-revert and config cleanup commits;
+  - the folio helper and page-cache/readahead folio conversion commits;
+  - the iomap_iter prerequisite series and the iomap folio conversions
+    leading up to readahead/readpage conversion (3aa9c659bf82);
+  - only the non-iomap prerequisite helpers that were actually needed by
+    those iomap commits.
+
+Upstream commits are ported chronologically where possible.  Subjects use
+UPSTREAM: when the upstream change applies unmodified and BACKPORT: when a
+documented adaptation was required.  All commits are signed off by
+irqshake <irqshake@proton.me> in addition to preserving upstream authorship.
+
+Intentional omissions and deferred work
+---------------------------------------
+
+1. XFS writeback-lift series
+
+   The optional writeback-lift series starting at 598ecfbaa742 and commits
+   that depend on the absent iomap_writepage_map()/iomap_ioend code were
+   skipped.  Skipped commits in this group include 763e4cdc0f6d,
+   50e7d6c7a521, 6e552494fb90, 8e1bcef8e18d, 229adf3c64db, c1b79f11f4ec,
+   and b69eea82d37d.  The hunk of 8ffd74e9a816 that depended on that code
+   was omitted when porting it as 8c21628178e4.
+
+   As a result, fs/xfs/xfs_aops.c still refers to the private struct
+   iomap_page / to_iomap_page() / write_count arrangement from before the
+   writeback-lift series.  XFS is disabled in all relevant configs
+   (# CONFIG_XFS_FS is not set), so it is not built by the target configs.
+   XFS must be brought up to date if it is ever enabled.
+
+2. DAX / fsdax iomap conversion
+
+   The fsdax iomap_iter conversion and its dependent DAX changes were
+   skipped because they are not required for the target readahead/folio
+   conversions.  The skipped upstream commits include 952da06375c8,
+   c6f40468657d, and de291b590286.  Commit ca72d2210fc5 was also skipped
+   because it only changes the CONFIG_BLOCK build split.
+
+   The prerequisite pmem_do_read()/pmem_do_write() split
+   (5d64efe79703, ported as 5a2b53950888) was retained because earlier
+   DAX zero-page-range backports in this tree depend on it.
+
+3. kmap_local* infrastructure
+
+   Only the !CONFIG_HIGHMEM direct-map implementations of kmap_local_page(),
+   kmap_local_page_prot(), kmap_local_pfn(), kmap_local_folio(),
+   __kunmap_local(), and kunmap_local() are present in
+   include/linux/highmem.h.  These correspond to adaptations of
+   f3ba3c710ac5 and 53c36de0701f.
+
+   The v5.11 highmem refactor (include/linux/highmem-internal.h, per-task
+   kmap_ctrl state, indexed-kmap arch support, and CONFIG_KMAP_LOCAL) is
+   not present in this 5.4 tree.  The arm64 target has no CONFIG_HIGHMEM,
+   so this is sufficient for the target builds.  A highmem or non-arm64
+   configuration needing CONFIG_HIGHMEM will require porting that larger
+   upstream series separately.
+
+4. Large-folio page-cache support
+
+   Large-folio page-cache infrastructure remains deferred.  The current
+   iomap/readahead conversion operates on order-0 folios unless a future
+   prerequisite adds large-folio mapping support.  The filesystem
+   ->readahead callers, read_pages() folio cleanup, and large-folio
+   readahead conversion are not yet complete.
+
+5. Empty signed commits
+
+   The seven previously documented empty signed no-op commits are retained
+   as published history rather than rewritten.
+
+5.4 and Android-specific adaptations
+------------------------------------
+
+  - c7bad633e6b7 was adapted as 06b1c0622bd5 by adding a static
+    find_get_entry_xas() helper in mm/filemap.c.  This tree retains the
+    exported find_get_entry(mapping, index) page/subpage ABI wrapper and
+    already has mapping_get_entry(); the upstream batch-lookup conversion
+    was therefore omitted.
+
+  - 4bdcd1dd4d2f was adapted as 6596f266e3ae while preserving this tree's
+    DAX mapping check in the inline filemap_range_needs_writeback().
+
+  - 85f5a74c2b9b was adapted as bd98966160ea to the local bio_add_page()
+    layout and declaration spelling.
+
+  - d1bd0b4ebfe0 was adapted as a82fc771005f by also making the local
+    iomap_to_bh()/__block_write_begin_int() path take const struct iomap *,
+    while preserving local FALLTHRU context.
+
+  - 95c4cd053a1d and 435d44b3fd0a were adapted as c09f0665fb9a and
+    59c7d67df726 while preserving the local iomap_page layout, spinlock
+    handling, inline-data guard, and the mkwrite path needed by the current
+    XFS code.
+
+  - e15710bf0406 and related block prerequisites were ported as needed by
+    iomap.  02992df822e7 was ported as 04c9a6275e1e to restore the
+    !CONFIG_BLK_DEV_ZONED blk_queue_zone_is_seq()/blk_queue_zone_no()
+    fallbacks required by block/blk-core.c.
+
+  - 10c5db286452 moved the fiemap definitions out of fs.h.  This 5.4 tree
+    still carries fs/compat_ioctl.c, which upstream no longer has, so
+    211e0490db91 adds the missing linux/fiemap.h include there.
+
+  - Local Android additions are preserved, including
+    __generic_block_fiemap in include/linux/fs.h, the fscrypt bio hooks in
+    direct-io.c, spinlock_t uptodate_lock in struct iomap_page, and the
+    utag BIO_MAX_PAGES compatibility alias.
+
+  - Older local stable fixes such as f78e2c36609b and f691ab24cf19 are
+    preserved when newer upstream iomap patches are applied.
+
+Missing files and upstream-only code
+------------------------------------
+
+Hunks touching files or features absent from this 5.4 tree were skipped
+with factual notes in the affected commits.  This includes fs/ntfs3,
+fs/zonefs, kernel/entry/common.c, and btrfs iomap direct-I/O callback code
+that does not exist here.
+
+Validation and next steps
+-------------------------
+
+Validation for the current milestone:
+  - GitHub Actions run 51088858451 completed successfully;
+  - kernel-Image artifact was produced;
+  - git diff --check and conflict-marker checks are clean;
+  - every commit in the backport range has the required sign-off;
+  - the 12 pre-existing dirty netfilter files and
+    arch/arm64/configs/vendor/fogos_stock-config were not touched.
+
+Next steps:
+  - continue the chronological iomap folio conversion chain after
+    3aa9c659bf82;
+  - port missing upstream prerequisites rather than inventing local fixes;
+  - keep the writeback-lift/XFS and DAX/fsdax chains deferred unless a
+    target commit truly requires them;
+  - re-run CI after every batch and update this file when a documented
+    limitation changes.
