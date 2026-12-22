@@ -230,8 +230,7 @@ static struct clk_rcg2 gpu_cc_gx_gfx3d_clk_src = {
 			[VDD_LOW] = 390000000,
 			[VDD_LOW_L1] = 490000000,
 			[VDD_NOMINAL] = 650000000,
-			[VDD_NOMINAL_L1] = 770000000,
-			[VDD_HIGH] = 900000000},
+			[VDD_NOMINAL_L1] = 900000000},
 	},
 };
 
@@ -384,8 +383,7 @@ static struct clk_branch gpu_cc_gx_gfx3d_clk = {
 				[VDD_LOW] = 390000000,
 				[VDD_LOW_L1] = 490000000,
 				[VDD_NOMINAL] = 650000000,
-				[VDD_NOMINAL_L1] = 770000000,
-				[VDD_HIGH] = 900000000},
+				[VDD_NOMINAL_L1] = 900000000},
 		},
 	},
 };
