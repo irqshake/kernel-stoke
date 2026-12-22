@@ -5,7 +5,7 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip at the time of writing: 5b2c7e7681a6
+Current validated code tip at the time of writing: a5d9638d1668
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
 
@@ -125,6 +125,12 @@ Intentional omissions and deferred work
     cleanly once mapping_large_folio_support() and its folio helpers were
     present.
 
+  - 522a0032af00 (a5d9638d1668) adds include/linux/cacheflush.h and moves
+    the flush_dcache_folio() declaration there.  This fixes the missing
+    declaration on arm64 and other architectures that do not include
+    asm-generic/cacheflush.h, and removes the per-architecture
+    declarations added by the earlier 08b0b0059bf1 backport.
+
   - e15710bf0406 and related block prerequisites were ported as needed by
     iomap.  02992df822e7 was ported as 04c9a6275e1e to restore the
     !CONFIG_BLK_DEV_ZONED blk_queue_zone_is_seq()/blk_queue_zone_no()
@@ -154,9 +160,7 @@ Validation and next steps
 -------------------------
 
 Validation for the current milestone:
-  - the latest previously validated checkpoint is GitHub Actions run
-    51119429776 (head 1d71051e74f2); the batch through 5b2c7e7681a6 is
-    validated by a fresh build-kernel workflow run after pushing;
+  - GitHub Actions run 51131382597 completed successfully on a5d9638d1668;
   - kernel-Image artifact is produced by the workflow;
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
