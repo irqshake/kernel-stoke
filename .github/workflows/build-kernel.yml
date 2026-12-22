@@ -29,6 +29,9 @@ jobs:
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
           echo "compiler=$(clang --version | head -n1 | tr -cd 'A-Za-z0-9._-')" >> "$GITHUB_OUTPUT"
 
+      # Reuse the ccache saved by main. GitHub Actions exposes the default
+      # branch's caches to all branches when the cache keys match, so this
+      # branch restores main's ccache and only main saves a new cache.
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
@@ -37,6 +40,7 @@ jobs:
             ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-${{ hashFiles('arch/arm64/configs/fogos_dev_defconfig') }}
             ${{ runner.os }}-${{ steps.deps.outputs.compiler }}
           max-size: 2G
+          save: ${{ github.ref_name == 'main' }}
 
       - name: Configure kernel
         run: |
