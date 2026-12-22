@@ -25,6 +25,7 @@
 #include <linux/raid/md_u.h>
 #include <linux/falloc.h>
 #include <linux/file.h>
+#include <linux/fiemap.h>
 #include <linux/ppp-ioctl.h>
 #include <linux/if_pppox.h>
 #include <linux/mtio.h>
