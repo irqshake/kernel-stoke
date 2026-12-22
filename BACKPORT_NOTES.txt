@@ -5,7 +5,7 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current validated code tip at the time of writing: a5d9638d1668
+Current validated code tip at the time of writing: abc7b00e083d
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
 
@@ -16,8 +16,12 @@ The backport contains:
   - the individual SPF-revert and config cleanup commits;
   - the folio helper and page-cache/readahead folio conversion commits;
   - the iomap_iter prerequisite series and the iomap folio conversions
-    through readahead/readpage (3aa9c659bf82) and page mkwrite, write and
-    zero paths (9c4ce08dd211);
+    through readahead/readpage (3aa9c659bf82), page mkwrite, write and
+    zero paths (9c4ce08dd211), migrate (c0f88e642f44), invalidatepage
+    through 60d8231089f0 (b3f0426a61e8), and the lifted writeback path
+    with its follow-ups through 578aab840582;
+  - the folio_test_large()/folio_test_single() cleanup prerequisites
+    (c5b4dff5fcf3 and abc7b00e083d);
   - large-folio mapping support helpers (mapping_set_large_folios() and
     mapping_large_folio_support());
   - only the non-iomap prerequisite helpers that were actually needed by
@@ -33,18 +37,25 @@ Intentional omissions and deferred work
 
 1. XFS writeback-lift series
 
-   The optional writeback-lift series starting at 598ecfbaa742 and commits
-   that depend on the absent iomap_writepage_map()/iomap_ioend code were
-   skipped.  Skipped commits in this group include 763e4cdc0f6d,
-   50e7d6c7a521, 6e552494fb90, 8e1bcef8e18d, 229adf3c64db, c1b79f11f4ec,
-   and b69eea82d37d.  The hunk of 8ffd74e9a816 that depended on that code
-   was omitted when porting it as 8c21628178e4.
+   This series was originally skipped as optional, then reopened under the
+   expanded full-conversion plan.  The lift itself (598ecfbaa742) is ported
+   as 2a5217d37a13, together with the XFS writeback-preparation commits
+   96d9942a2f09, 5e9e1d87242e, 287878d37214, and 73107190b4e1.  The dependent
+   writeback fixes and folio conversions are ported in
+   519819f0143c..8fec070895a7, 10dc782f8941, and 578aab840582.  The
+   intermediate 48d64cd18b33 is retained as an empty signed no-op commit
+   because the lifted writeback path already uses the folio completion
+   helper it would have converted.
 
-   As a result, fs/xfs/xfs_aops.c still refers to the private struct
-   iomap_page / to_iomap_page() / write_count arrangement from before the
-   writeback-lift series.  XFS is disabled in all relevant configs
-   (# CONFIG_XFS_FS is not set), so it is not built by the target configs.
-   XFS must be brought up to date if it is ever enabled.
+   fs/iomap/buffered-io.c now matches the upstream 60d8231089f0 writeback
+   section, apart from documented local adaptations.  XFS remains disabled
+   in the target configs (# CONFIG_XFS_FS is not set), so the XFS side is
+   not built by CI.  Its adaptations preserve the older 5.4 XFS APIs
+   (XFS_FORCED_SHUTDOWN(), xfs_alert(), i_d.di_size, xfs_iomap_ops, and the
+   remaining xfs_vm_writepage() wrapper).  Later XFS-only cleanups that are
+   not part of this folio chain (for example the COW/delalloc I/O-error
+   cleanup and the split of xfs_read_iomap_ops) remain unported; XFS must be
+   revalidated when it is enabled.
 
 2. DAX / fsdax iomap conversion
 
@@ -131,6 +142,35 @@ Intentional omissions and deferred work
     asm-generic/cacheflush.h, and removes the per-architecture
     declarations added by the earlier 08b0b0059bf1 backport.
 
+  - 598ecfbaa742 was adapted as 2a5217d37a13 using the already-present
+    folio completion helpers and local iomap_page layout; the earlier
+    skipped writeback hunks from 0fb2d7209d66, 8ffd74e9a816, c09f0665fb9a,
+    59c7d67df726, f1f264b4c134, and 03b8df8d43ec were folded into it.
+
+  - 48d64cd18b33 is an empty signed UPSTREAM commit because the lifted
+    writeback path already uses the folio-oriented completion helper.
+
+  - 763e4cdc0f6d (c104aabb608b) and 6e478521df53 (f87d50d94272) were
+    adapted to this tree's older XFS helpers, keeping XFS_FORCED_SHUTDOWN()
+    and xfs_alert().
+
+  - 7cd3099f4925 (faede34fb2c6) and 044c6449f18f (939e7681a4db) were
+    adapted to this tree's older XFS APIs, including i_d.di_size and the
+    current_set_flags_nested() transaction flag helper.
+
+  - 756b1c343333 (578aab840582) was ported after the later writeback
+    prerequisites that had already removed the xfs_setfilesize transaction
+    helpers; those obsolete hunks were omitted, and the local 5.4 XFS
+    transaction layout was preserved.
+
+  - 9c3252152e8a (c5b4dff5fcf3) and a1efe484dd8c (abc7b00e083d) rename
+    folio_test_multi() to folio_test_large() and remove folio_test_single().
+    This tree's older mm/swap.c and mm/util.c callers were updated to match;
+    mm/memcontrol.c still uses folio_test_transhuge().
+
+  - 4f0f586bf0c8 (const list_sort callbacks) remains skipped, so
+    iomap_ioend_compare() retains non-const list_head arguments.
+
   - e15710bf0406 and related block prerequisites were ported as needed by
     iomap.  02992df822e7 was ported as 04c9a6275e1e to restore the
     !CONFIG_BLK_DEV_ZONED blk_queue_zone_is_seq()/blk_queue_zone_no()
@@ -143,7 +183,10 @@ Intentional omissions and deferred work
   - Local Android additions are preserved, including
     __generic_block_fiemap in include/linux/fs.h, the fscrypt bio hooks in
     direct-io.c, spinlock_t uptodate_lock in struct iomap_page, and the
-    utag BIO_MAX_PAGES compatibility alias.
+    utag BIO_MAX_PAGES compatibility alias.  include/linux/iomap.h also
+    keeps its Android KABI reserves and the existing blk_qc_t
+    submit_io()/iomap_dio_iopoll() polling declarations; the skipped block
+    polling and iomap DIO changes are separate from this batch.
 
   - Older local stable fixes such as f78e2c36609b and f691ab24cf19 are
     preserved when newer upstream iomap patches are applied.
@@ -160,23 +203,24 @@ Validation and next steps
 -------------------------
 
 Validation for the current milestone:
-  - GitHub Actions run 51131382597 completed successfully on a5d9638d1668;
+  - GitHub Actions run 51146241008 completed successfully on abc7b00e083d;
   - kernel-Image artifact is produced by the workflow;
+  - an earlier run 51143170803 on 578aab840582 failed on the missing
+    folio_test_large() declaration and was fixed by porting 9c3252152e8a
+    and a1efe484dd8c;
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
     arch/arm64/configs/vendor/fogos_stock-config were not touched.
 
 Next steps:
-  - continue the chronological iomap folio conversion chain after
-    9c4ce08dd211 (the remaining list includes 589110e897ff and
-    60d8231089f0, plus the writeback-lift-dependent 6e478521df53,
-    926550362d60, 81d4782a741b, and e735c0079465);
+  - continue the iomap and folio conversion chain after 8fec070895a7,
+    including remaining fs ->readahead callers and large-folio page-cache
+    conversion;
   - port missing upstream prerequisites rather than inventing local fixes;
-  - under the expanded full-conversion plan, reopen the deferred
-    writeback-lift/XFS and DAX/fsdax chains when their conversions are
-    reached instead of leaving them permanently skipped;
-  - then proceed to large-folio page-cache support, maple tree, MGLRU,
-    per-VMA locks, and full-tree folio conversion in validated batches;
+  - under the expanded full-conversion plan, reopen the deferred DAX/fsdax
+    chain when its conversions are reached;
+  - proceed to maple tree, MGLRU, per-VMA locks, and full-tree folio
+    conversion in validated batches;
   - re-run CI after every batch and update this file when a documented
     limitation changes.
