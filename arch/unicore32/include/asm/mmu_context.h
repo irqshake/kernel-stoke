@@ -12,7 +12,6 @@
 #include <linux/compiler.h>
 #include <linux/sched.h>
 #include <linux/mm.h>
-#include <linux/vmacache.h>
 #include <linux/io.h>
 
 #include <asm/cacheflush.h>
@@ -66,13 +65,7 @@ switch_mm(struct mm_struct *prev, struct mm_struct *next,
 do { \
 	struct vm_area_struct *high_vma = find_vma(mm, 0xffff0000); \
 	if (high_vma) { \
-		BUG_ON(high_vma->vm_next);  /* it should be last */ \
-		if (high_vma->vm_prev) \
-			high_vma->vm_prev->vm_next = NULL; \
-		else \
-			mm->mmap = NULL; \
-		rb_erase(&high_vma->vm_rb, &mm->mm_rb); \
-		vmacache_invalidate(mm); \
+		mtree_erase(&(mm)->mm_mt, high_vma->vm_start); \
 		mm->map_count--; \
 		remove_vma(high_vma); \
 	} \

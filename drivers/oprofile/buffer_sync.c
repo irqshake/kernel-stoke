@@ -257,11 +257,8 @@ lookup_dcookie(struct mm_struct *mm, unsigned long addr, off_t *offset)
 	struct vm_area_struct *vma;
 
 	down_read(&mm->mmap_sem);
-	for (vma = find_vma(mm, addr); vma; vma = vma->vm_next) {
-
-		if (addr < vma->vm_start || addr >= vma->vm_end)
-			continue;
-
+	vma = vma_lookup(mm, addr);
+	if (vma) {
 		if (vma->vm_file) {
 			cookie = fast_get_dcookie(&vma->vm_file->f_path);
 			*offset = (vma->vm_pgoff << PAGE_SHIFT) + addr -
@@ -270,8 +267,6 @@ lookup_dcookie(struct mm_struct *mm, unsigned long addr, off_t *offset)
 			/* must be an anonymous map */
 			*offset = addr;
 		}
-
-		break;
 	}
 
 	if (!vma)

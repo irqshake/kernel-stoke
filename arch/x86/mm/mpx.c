@@ -9,6 +9,7 @@
 #include <linux/kernel.h>
 #include <linux/slab.h>
 #include <linux/mm_types.h>
+#include <linux/mm.h>
 #include <linux/mman.h>
 #include <linux/syscalls.h>
 #include <linux/sched/sysctl.h>
@@ -628,6 +629,7 @@ static noinline int zap_bt_entries_mapping(struct mm_struct *mm,
 	unsigned long addr, len;
 	unsigned long start;
 	unsigned long end;
+	VMA_ITERATOR(vmi, mm, 0);
 
 	/*
 	 * if we 'end' on a boundary, the offset will be 0 which
@@ -659,8 +661,8 @@ static noinline int zap_bt_entries_mapping(struct mm_struct *mm,
 	 * range of this bounds table, find all of the VM_MPX VMAs, and
 	 * zap only those.
 	 */
-	addr = start;
-	while (vma && vma->vm_start < end) {
+	vma_iter_init(&vmi, mm, start);
+	for_each_vma_range(vmi, vma, end) {
 		/*
 		 * We followed a bounds directory entry down
 		 * here.  If we find a non-MPX VMA, that's bad,
@@ -670,12 +672,10 @@ static noinline int zap_bt_entries_mapping(struct mm_struct *mm,
 		if (!(vma->vm_flags & VM_MPX))
 			return -EINVAL;
 
+		addr = max(vma->vm_start, start);
 		len = min(vma->vm_end, end) - addr;
 		zap_page_range(vma, addr, len);
 		trace_mpx_unmap_zap(addr, addr+len);
-
-		vma = vma->vm_next;
-		addr = vma->vm_start;
 	}
 	return 0;
 }
@@ -786,25 +786,6 @@ static int try_unmap_single_bt(struct mm_struct *mm,
 	void __user *bde_vaddr;
 	int ret;
 	/*
-	 * We already unlinked the VMAs from the mm's rbtree so 'start'
-	 * is guaranteed to be in a hole. This gets us the first VMA
-	 * before the hole in to 'prev' and the next VMA after the hole
-	 * in to 'next'.
-	 */
-	next = find_vma_prev(mm, start, &prev);
-	/*
-	 * Do not count other MPX bounds table VMAs as neighbors.
-	 * Although theoretically possible, we do not allow bounds
-	 * tables for bounds tables so our heads do not explode.
-	 * If we count them as neighbors here, we may end up with
-	 * lots of tables even though we have no actual table
-	 * entries in use.
-	 */
-	while (next && (next->vm_flags & VM_MPX))
-		next = next->vm_next;
-	while (prev && (prev->vm_flags & VM_MPX))
-		prev = prev->vm_prev;
-	/*
 	 * We know 'start' and 'end' lie within an area controlled
 	 * by a single bounds table.  See if there are any other
 	 * VMAs controlled by that bounds table.  If there are not
@@ -885,6 +866,7 @@ void mpx_notify_unmap(struct mm_struct *mm, unsigned long start,
 		      unsigned long end)
 {
 	struct vm_area_struct *vma;
+	VMA_ITERATOR(vmi, mm, start);
 	int ret;
 
 	/*
@@ -903,11 +885,9 @@ void mpx_notify_unmap(struct mm_struct *mm, unsigned long start,
 	 * which should not occur normally. Being strict about it here
 	 * helps ensure that we do not have an exploitable stack overflow.
 	 */
-	vma = find_vma(mm, start);
-	while (vma && vma->vm_start < end) {
+	for_each_vma_range(vmi, vma, end) {
 		if (vma->vm_flags & VM_MPX)
 			return;
-		vma = vma->vm_next;
 	}
 
 	ret = mpx_unmap_tables(mm, start, end);
