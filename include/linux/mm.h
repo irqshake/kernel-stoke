@@ -916,6 +916,12 @@ static inline int thp_nr_pages(struct page *page)
 	return compound_nr(page);
 }
 
+static inline int hpage_nr_pages(struct page *page)
+{
+	VM_BUG_ON_PGFLAGS(PageTail(page), page);
+	return compound_nr(page);
+}
+
 /**
  * thp_size - Size of a transparent huge page.
  * @page: Head page of a transparent huge page.
