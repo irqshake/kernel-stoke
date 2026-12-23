@@ -5,10 +5,12 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 31142c6cc58b
-Last CI-validated code tip: 3866d928f0d6 (run 51251121435)
+Current code tip for this batch: d12c85f90901
+Last CI-validated code tip: d12c85f90901 (temporary feature-enabled config
+run 51271565186; default fogos_dev_defconfig CI re-run on final branches)
 Branches: folio and folio-iomap (kept in sync after validation)
-CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
+CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
+plus a temporary validation branch enabling netfs/fscache/cachefiles/Ceph/9p/AFS
 
 Scope
 -----
@@ -47,6 +49,14 @@ The backport contains:
     conversion (61ed7f7c6654);
   - the cachefiles readpages assertion cleanup prerequisite
     (65452dce5b34) and the final ->readpages removal (31142c6cc58b);
+  - additional 5.4 build prerequisites and adaptations found by compiling
+    with netfs/fscache/cachefiles/Ceph/9p/AFS enabled: the vfs
+    vfs_iocb_iter_read/write and kiocb_clone helpers (cfa79e41b5ad), local
+    hpage_nr_pages() use in netfs (b64cbb67a8e3), the cachefiles
+    __sb_start_write() wait argument (7bd774951769), completion of
+    upstream df4d4f127394's cachefiles wait-queue conversion
+    (d47e4c8a20af), and removal of the Android fuse passthrough duplicate
+    kiocb_clone() (d12c85f90901);
   - only the non-iomap prerequisite helpers that were actually needed by
     those iomap commits.
 
@@ -151,9 +161,10 @@ Intentional omissions and deferred work
    list-based fscache reads from readahead as upstream 052e04a52dcd did; the
    follow-up 0174ee9947bd/46f5cbdef7d4 fscache DIO readahead support still
    depends on converting CIFS to the newer fscache API and remains deferred.
-   AFS is disabled in the target configs (# CONFIG_AFS_FS is not set), so
-   the AFS conversion is not compile-validated by CI and must be revalidated
-   when AFS is enabled.
+   AFS (and Ceph, 9p, NETFS_SUPPORT, FSCACHE, and CACHEFILES) are disabled
+   in the target configs, so they are not built in the default
+   fogos_dev_defconfig CI run.  A temporary validation branch with those
+   options enabled compiled all of them successfully in run 51271565186.
 
 5.4 and Android-specific adaptations
 ------------------------------------
@@ -285,6 +296,22 @@ Intentional omissions and deferred work
     written to fscache by the completion path.  The aops smallbuf comment
     now names cifs_readahead.
 
+  - 5dcdc43e24a1 (cfa79e41b5ad) adds vfs_iocb_iter_read/write() and the
+    shared kiocb_clone() helper required by the newer cachefiles kiocb
+    API.  This Android tree's fuse passthrough had its own private
+    kiocb_clone(), which d12c85f90901 removes to avoid a redefinition
+    when CONFIG_FUSE_PASSTHROUGH is built.
+
+  - The netfs helper library is adapted to this tree's hpage_nr_pages()
+    naming in b64cbb67a8e3 (the upstream series uses thp_nr_pages()).
+
+  - The cachefiles kiocb API is adapted for the older 5.4 superblock freeze
+    interface in 7bd774951769 (__sb_start_write() takes a wait argument).
+    d47e4c8a20af completes the fs/cachefiles/rdwr.c hunks of upstream
+    df4d4f127394 ("mm/filemap: Convert page wait queues to be folios") that
+    were skipped by the earlier folio backport, switching the read-monitor
+    callers to folio_add_wait_queue(page_folio()) when CACHEFILES is built.
+
   - 4f0f586bf0c8 (const list_sort callbacks) remains skipped, so
     iomap_ioend_compare() retains non-const list_head arguments.
 
@@ -320,6 +347,12 @@ Validation and next steps
 -------------------------
 
 Validation for the current milestone:
+  - GitHub Actions run 51271565186 on the temporary feature-enabled
+    validation branch compiled netfs, fscache, cachefiles, Ceph (with
+    CEPH_FSCACHE), 9p (with 9P_FSCACHE), AFS (with AFS_FSCACHE), AF_RXRPC,
+    and fuse passthrough successfully and produced the kernel Image;
+  - this completes compile validation that the default fogos_dev_defconfig
+    skips because those options are disabled there;
   - GitHub Actions run 51162248582 completed successfully on
     92ee9319be40;
   - kernel-Image artifact is produced by the workflow;
@@ -337,9 +370,6 @@ Next steps:
     page-cache conversion including page_cache_ra_unbounded(),
     read_pages() cleanup, and generic filemap/truncate/migration/
     multi-index handling;
-  - defer the netfs helper library/fscache prerequisite batch, the
-    Ceph/9p/AFS ->readahead conversions, and upstream 704528d895dd
-    ("fs: Remove ->readpages") until after the large-folio/mTHP milestone;
   - port missing upstream prerequisites rather than inventing local fixes;
   - under the expanded full-conversion plan, reopen the deferred DAX/fsdax
     chain when its conversions are reached;
