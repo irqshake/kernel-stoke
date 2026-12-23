@@ -5,7 +5,8 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current validated code tip at the time of writing: 92ee9319be40
+Current code tip for this batch: 31142c6cc58b
+Last CI-validated code tip: 3866d928f0d6 (run 51251121435)
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig
 
@@ -34,6 +35,18 @@ The backport contains:
     (a6071012a1ae), f2fs (812fb9640325), btrfs (230c15a7c4e1), ext4
     (545c045fe123), erofs (e88cf6618e73 and 97f646692663), fuse
     (a8665ce32eb5), NFS (1f09bd02d157), and CIFS (3ff008cf9bc9);
+  - the netfs helper library prerequisite series: ITER_XARRAY support and
+    fixes, PG_private_2/PG_fscache helpers, the netfs read/write/cache
+    helpers with tracepoints and stats, the fscache/cachefiles kiocb cache
+    API, and the netfs cleanup argument-order fix (e9460fada0ae);
+  - the Ceph ->readahead conversion and its write_begin prerequisites
+    (280f7ecb1a95 and its preceding Ceph commits);
+  - the 9p fid refcounting prerequisites and ->readahead conversion
+    (410e9885a21c);
+  - the AFS wait/writeback/fscache/key prerequisites and ->readahead
+    conversion (61ed7f7c6654);
+  - the cachefiles readpages assertion cleanup prerequisite
+    (65452dce5b34) and the final ->readpages removal (31142c6cc58b);
   - only the non-iomap prerequisite helpers that were actually needed by
     those iomap commits.
 
@@ -122,22 +135,25 @@ Intentional omissions and deferred work
    The seven previously documented empty signed no-op commits are retained
    as published history rather than rewritten.
 
-6. Netfs-dependent ->readpages callers
+6. Netfs-dependent ->readpages completion
 
-   Ceph (49870056005c), 9p (eb497943fa21), and AFS (5cbf03985c67) still
-   use ->readpages and are intentionally deferred for now.  Their upstream
-   ->readahead conversions depend on the netfs helper library and newer
-   fscache APIs, which are not present in this 5.4 tree.  The
-   .readpages address_space_operations member and the mm read_pages()
-   fallback remain in place, so upstream 704528d895dd ("fs: Remove
-   ->readpages") is deferred with them.  These items are deferred until a
-   later prerequisite batch after the large-folio/mTHP milestone.
-   Orangefs already has no ->readpages operation in this tree, so
-   0c4b7cadd1ad is not required for completing the ->readpages removal
-   later.  CIFS keeps the old single-page fscache readpage path and drops
-   the list-based fscache reads from readahead as upstream 052e04a52dcd
-   did; the follow-up 0174ee9947bd/46f5cbdef7d4 fscache DIO readahead
-   support depends on the newer fscache API and is deferred as well.
+   The netfs helper library and the newer fscache API prerequisites are now
+   present, and Ceph (49870056005c), 9p (eb497943fa21), and AFS
+   (5cbf03985c67) use ->readahead.  Upstream 10a7052c7868 ("ceph: fix
+   fscache invalidation") is already present in the baseline through stable
+   commit e39a105abbe5e, so no duplicate commit was added.  Upstream
+   704528d895dd ("fs: Remove ->readpages") is ported as 31142c6cc58b, which
+   removes the .readpages address_space_operations member and the mm
+   read_pages() fallback.  Orangefs already has no ->readpages operation in
+   this tree, so 0c4b7cadd1ad is not required.
+
+   CIFS keeps the old single-page fscache readpage path and drops the
+   list-based fscache reads from readahead as upstream 052e04a52dcd did; the
+   follow-up 0174ee9947bd/46f5cbdef7d4 fscache DIO readahead support still
+   depends on converting CIFS to the newer fscache API and remains deferred.
+   AFS is disabled in the target configs (# CONFIG_AFS_FS is not set), so
+   the AFS conversion is not compile-validated by CI and must be revalidated
+   when AFS is enabled.
 
 5.4 and Android-specific adaptations
 ------------------------------------
