@@ -5,9 +5,9 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: d12c85f90901
-Last CI-validated code tip: d12c85f90901 (temporary feature-enabled config
-run 51271565186; default fogos_dev_defconfig CI re-run on final branches)
+Current code tip for this batch: ac18402cd39a
+Last CI-validated code tip: ac18402cd39a (GitHub Actions run 51351646379,
+fogos_dev_defconfig)
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
 plus a temporary validation branch enabling netfs/fscache/cachefiles/Ceph/9p/AFS
@@ -58,7 +58,24 @@ The backport contains:
     (d47e4c8a20af), and removal of the Android fuse passthrough duplicate
     kiocb_clone() (d12c85f90901);
   - only the non-iomap prerequisite helpers that were actually needed by
-    those iomap commits.
+    those iomap commits;
+  - the folio helper, readahead, large-folio page-cache, and filesystem
+    folio conversion batches through the folio-5.16, folio-5.17,
+    folio-5.17a, folio-5.18b..f, folio-5.19, folio-5.19a, folio-5.19b,
+    and folio-60 upstream series (through cf5e7a652168);
+  - the page-cache read_folio, release_folio, free_folio, invalidate_folio,
+    launder_folio, dirty_folio and migrate_folio conversions across the
+    filesystems present in this tree, the folio_batch/truncate/shmem and
+    multi-index page-cache conversions, large-folio readahead and
+    filemap_map_pages() support, and the core invalidate_lock prerequisite;
+  - the separate invalidate_lock caller series, converting ext2, XFS,
+    FUSE, f2fs, Ceph, CIFS, ext4 and block device fallocate/ioctl/zone
+    management callers to mapping->invalidate_lock, together with the
+    local truncate_bdev_range() and zone-reset page-cache prerequisites;
+  - the folio-60 migration completion: movable_operations, aops->migrate_folio,
+    filemap_migrate_folio(), conversion of the remaining filesystems and
+    removal of aops->migratepage and the page-based migration compatibility
+    helpers, followed by the nobh and mpage writepages cleanups.
 
 Upstream commits are ported chronologically where possible.  Subjects use
 UPSTREAM: when the upstream change applies unmodified and BACKPORT: when a
@@ -135,15 +152,22 @@ Intentional omissions and deferred work
    advertises large-folio support, falling back to do_page_cache_ra() when
    the allocation or add fails.
 
-   Complete large-folio page-cache conversion remains deferred:
-   page_cache_ra_unbounded() still allocates order-0 folios, and the
-   generic page-cache lookup, truncate, migration, and multi-index paths
-   still need the remaining upstream folio conversions.
+   The subsequent folio-5.17/5.18/5.19 batches complete the large-folio
+   page-cache conversion in this tree: multi-index page-cache entries,
+   folio_batch-based lookup/truncate/shmem handling, large-folio readahead
+   and filemap_map_pages() support are present, with the local 5.4
+   adaptations documented in the affected commits.  DAX/fsdax and GUP
+   pincount-dependent conversions remain separate work where their
+   prerequisite infrastructure is absent from this tree.
 
 5. Empty signed commits
 
    The seven previously documented empty signed no-op commits are retained
-   as published history rather than rewritten.
+   as published history rather than rewritten.  Additional upstream
+   commits that are already present, touch absent files/features, or depend
+   on unavailable infrastructure are recorded as documented empty signed
+   no-op commits with a factual "Backport note:" in the commit trailer;
+   per-commit details remain in the git history.
 
 6. Netfs-dependent ->readpages completion
 
@@ -165,6 +189,31 @@ Intentional omissions and deferred work
    in the target configs, so they are not built in the default
    fogos_dev_defconfig CI run.  A temporary validation branch with those
    options enabled compiled all of them successfully in run 51271565186.
+
+7. GUP folio conversion series
+
+   This 5.4 tree predates FOLL_PIN/pin_user_pages()/pincount and
+   check_and_migrate_movable_pages(), and has no struct page/folio pincount
+   field.  The later upstream GUP folio conversion commits were therefore
+   not forced onto the tree; they are recorded as documented empty signed
+   no-op commits through upstream 659508f9c936.
+
+8. Invalidate_lock callers
+
+   The core invalidate_lock support and the filemap protection hunks from
+   upstream 730633f0b7f9 (d9ca7d6cf616) and 00fa15e0d564
+   (e11d823ccce2) are present in the folio-converted filemap readahead and
+   fault paths.  The separate upstream caller series is also ported: the
+   two-mapping helpers and later lockdep class initialization
+   (14bc0e5bb8f6, 1f694e2ef819), ext2 (d604f350fa30), XFS
+   (a4e76df03798 and cbb78068e7d5), zonefs and FUSE (b4b422c99589,
+   e96c3ae89483), f2fs (b94cfd455aa4), Ceph (e41cff03b0d1), CIFS
+   (52f3a23827f5), ext4 (837d65520b63), and the block fallocate/ioctl/zoned
+   callers through 86399ea07109 (ac55cb2735f3, bc2e7f4e68d1,
+   36a09cfe47e5, 69f70db499cf, 7f849291db19).  The supporting upstream
+   changes 384d87ef2c95 (6c11a05509d8, truncate_bdev_range()) and
+   e5113505904e (69f70db499cf, zone-reset page-cache discard) are ported
+   with older 5.4 block-device layout adaptations.
 
 5.4 and Android-specific adaptations
 ------------------------------------
@@ -335,13 +384,67 @@ Intentional omissions and deferred work
   - Older local stable fixes such as f78e2c36609b and f691ab24cf19 are
     preserved when newer upstream iomap patches are applied.
 
+  - The folio-5.17/5.18/5.19/6.0 conversion batches preserve this tree's
+    older 5.4/Android layouts: static find_get_entry_xas() and the exported
+    find_get_entry() ABI wrapper, local pagevec/xarray/THP helpers,
+    CONFIG_MMAP_READAROUND_LIMIT readahead logic, and local shmem/truncate
+    loops.  The old fs/read_write.c remap/dedupe path, fs/block_dev.c block
+    device operations, fs/exfat/exfat_super.c, fs/netfs/read_helper.c and
+    block/partition-generic.c are the local equivalents of newer upstream
+    files that are split or absent here.
+
+  - The release_folio/free_folio/invalidate_folio/launder_folio/dirty_folio
+    conversions preserve the local page-based fscache helpers for AFS,
+    Ceph, CIFS, 9p and NFS, the older NFS readdir cache and gfs2 locking
+    wrappers, f2fs atomic-write/page-private tracking, ubifs PG_private
+    state, hugetlb private-data handling, and zsmalloc's Android migration
+    drain logic.  Explicit dirty_folio callbacks were added to aops that
+    still relied on the implicit default (block_dirty_folio for block-device,
+    exfat and gfs2; noop_dirty_folio for configfs/kernfs), and btrfs subpage
+    support hunks were skipped because local btrfs predates subpage
+    infrastructure.
+
+  - The migration folio series keeps the page-based move_to_new_page()
+    entry point, updates the older __isolate_lru_page() check to
+    a_ops->migrate_folio, skips the newer compaction migrate_dirty hunk, and
+    converts move_to_new_page()/migrate_misplaced_transhuge_page() to folio
+    helpers before deleting the page-based migration compatibility wrappers.
+
+  - 730633f0b7f9 (d9ca7d6cf616) and 00fa15e0d564 (e11d823ccce2) are adapted
+    to this tree's folio-converted filemap paths, older inode lockdep
+    initialization and i_mmap_lock/mmap_sem naming.  The invalidate_lock
+    caller series adapts to this tree's older ext4/f2fs/CIFS/Ceph/XFS block
+    layouts; truncate_bdev_range() is declared next to invalidate_bdev()
+    with a forward declaration for the local static bd_prepare_to_claim(),
+    the block ioctls keep their 512-byte sector range checks, and the
+    zone-management path builds on the locally adapted prerequisite.
+
+  - The folio-60 nobh/mpage cleanups remove nobh support from ext2/jfs,
+    replace this tree's remaining gfs2 nobh_writepage() call with
+    block_write_full_page(), and adapt __mpage_writepage()/mpage_writepages()
+    to this tree's local block_write_full_page() and op_flags call sites.
+
+  - Follow-up fixes cover configurations not enabled by fogos_dev_defconfig:
+    cachefiles calls aops->read_folio() after ->readpage removal
+    (31ead70a33c6), btrfs drops its unused btree_readpage() via upstream
+    2f1d3e4b930d (6ecefeb23d1e), Incremental FS converts its readpage
+    callback to read_folio (5680992ac0c6), and virtio_balloon completes the
+    movable_operations conversion from upstream 68f2736a8583
+    (ac18402cd39a).  The default build also uncovered and fixed the local
+    hpage_nr_pages() declaration order (1458bce90f19) and the
+    filemap_fault()/read_folio EIO path (565b6c66868e).
+
 Missing files and upstream-only code
 ------------------------------------
 
 Hunks touching files or features absent from this 5.4 tree were skipped
 with factual notes in the affected commits.  This includes fs/ntfs3,
-fs/zonefs, kernel/entry/common.c, and btrfs iomap direct-I/O callback code
-that does not exist here.
+fs/zonefs, fs/vboxsf, mm/secretmem.c, mm/damon/paddr.c, fs/fuse/dax.c,
+fs/exfat/inode.c, block/fops.c, fs/remap_range.c,
+Documentation/admin-guide/cgroup-v1/memcg_test.rst, kernel/entry/common.c,
+and btrfs iomap direct-I/O/subpage code that does not exist here.  Local
+equivalents used by the ports include fs/block_dev.c, fs/exfat/exfat_super.c,
+fs/read_write.c and block/partition-generic.c.
 
 Validation and next steps
 -------------------------
@@ -360,20 +463,21 @@ Validation for the current milestone:
     (abc7b00e083d) completed successfully, while run 51143170803 on
     578aab840582 failed on the missing folio_test_large() declaration and
     was fixed by porting 9c3252152e8a and a1efe484dd8c;
+  - GitHub Actions run 51351646379 completed successfully on
+    ac18402cd39a; this default-config build covers the folio-60,
+    invalidate_lock and hidden-configuration follow-up commits
+    (btrfs/incfs/virtio_balloon/cachefiles read_folio fixes included);
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
     arch/arm64/configs/vendor/fogos_stock-config were not touched.
 
 Next steps:
-  - proceed with the large-folio/mTHP milestone: continue large-folio
-    page-cache conversion including page_cache_ra_unbounded(),
-    read_pages() cleanup, and generic filemap/truncate/migration/
-    multi-index handling;
+  - proceed to the maple tree backport in validated batches, porting its
+    missing upstream prerequisites in dependency order;
+  - then continue with MGLRU and per-VMA locks, and finish the remaining
+    deferred DAX/fsdax and GUP folio conversions as their prerequisites
+    become available;
   - port missing upstream prerequisites rather than inventing local fixes;
-  - under the expanded full-conversion plan, reopen the deferred DAX/fsdax
-    chain when its conversions are reached;
-  - proceed to maple tree, MGLRU, per-VMA locks, and full-tree folio
-    conversion in validated batches;
   - re-run CI after every batch and update this file when a documented
     limitation changes.
