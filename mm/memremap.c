@@ -100,7 +100,7 @@ void memunmap_pages(struct dev_pagemap *pgmap)
 	int nid;
 
 	dev_pagemap_kill(pgmap);
-	percpu_ref_put_many(&pgmap->ref,
+	percpu_ref_put_many(pgmap->ref,
 			    pfn_end(pgmap) - pfn_first(pgmap));
 	dev_pagemap_cleanup(pgmap);
 
