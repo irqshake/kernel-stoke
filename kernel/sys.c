@@ -2337,10 +2337,7 @@ static int prctl_set_vma_anon_name(unsigned long start, unsigned long end,
 		error = unmapped_error;
 		if (start >= end)
 			return error;
-		if (prev)
-			vma = prev->vm_next;
-		else	/* madvise_remove dropped mmap_sem */
-			vma = find_vma(current->mm, start);
+		vma = find_vma(current->mm, start);
 	}
 }
 
