@@ -11,6 +11,7 @@
 #include <linux/nospec.h>
 
 #include <linux/kcov.h>
+#include <linux/mm.h>
 #include <linux/irq.h>
 #include <linux/scs.h>
 
@@ -5869,21 +5870,25 @@ bool is_sched_lib_based_app(pid_t pid)
 		goto put_task_struct;
 
 	down_read(&mm->mmap_sem);
-	for (vma = mm->mmap; vma ; vma = vma->vm_next) {
-		if (vma->vm_file && vma->vm_flags & VM_EXEC) {
-			name = d_path(&vma->vm_file->f_path,
-					path_buf, LIB_PATH_LENGTH);
-			if (IS_ERR(name))
-				goto release_sem;
+	{
+		VMA_ITERATOR(vmi, mm, 0);
 
-			strlcpy(tmp_lib_name, sched_lib_name, LIB_PATH_LENGTH);
-			lib_list = tmp_lib_name;
-			while ((libname = strsep(&lib_list, ","))) {
-				libname = skip_spaces(libname);
-				if (strnstr(name, libname,
-					strnlen(name, LIB_PATH_LENGTH))) {
-					found = true;
+		for_each_vma(vmi, vma) {
+			if (vma->vm_file && vma->vm_flags & VM_EXEC) {
+				name = d_path(&vma->vm_file->f_path,
+						path_buf, LIB_PATH_LENGTH);
+				if (IS_ERR(name))
 					goto release_sem;
+
+				strlcpy(tmp_lib_name, sched_lib_name, LIB_PATH_LENGTH);
+				lib_list = tmp_lib_name;
+				while ((libname = strsep(&lib_list, ","))) {
+					libname = skip_spaces(libname);
+					if (strnstr(name, libname,
+						strnlen(name, LIB_PATH_LENGTH))) {
+						found = true;
+						goto release_sem;
+					}
 				}
 			}
 		}
