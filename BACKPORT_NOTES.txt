@@ -26,6 +26,14 @@ The backport contains:
     mapping_large_folio_support());
   - large-folio readahead allocation (d1aa99dcb78d and 4bce56225fd6) and
     VM_HUGEPAGE mmap readahead support (92ee9319be40);
+  - batch 1 remaining folio helper gaps: FGP_ENTRY cleanup
+    (b5d3bc648f80), page-cache tagged lookups returning head pages
+    (e1c5398d54af), and the mapping_seek_hole_data() THP/32-bit fix
+    (e734d4701c01);
+  - batch 2 filesystem ->readahead conversions for all mpage users
+    (a6071012a1ae), f2fs (812fb9640325), btrfs (230c15a7c4e1), ext4
+    (545c045fe123), erofs (e88cf6618e73 and 97f646692663), fuse
+    (a8665ce32eb5), NFS (1f09bd02d157), and CIFS (3ff008cf9bc9);
   - only the non-iomap prerequisite helpers that were actually needed by
     those iomap commits.
 
@@ -114,6 +122,22 @@ Intentional omissions and deferred work
    The seven previously documented empty signed no-op commits are retained
    as published history rather than rewritten.
 
+6. Netfs-dependent ->readpages callers
+
+   Ceph (49870056005c), 9p (eb497943fa21), and AFS (5cbf03985c67) still
+   use ->readpages and are intentionally deferred for now.  Their upstream
+   ->readahead conversions depend on the netfs helper library and newer
+   fscache APIs, which are not present in this 5.4 tree.  The
+   .readpages address_space_operations member and the mm read_pages()
+   fallback remain in place, so upstream 704528d895dd ("fs: Remove
+   ->readpages") is deferred with them.  Orangefs already has no
+   ->readpages operation in this tree, so 0c4b7cadd1ad is not required for
+   completing the ->readpages removal later.  CIFS keeps the old
+   single-page fscache readpage path and drops the list-based fscache
+   reads from readahead as upstream 052e04a52dcd did; the follow-up
+   0174ee9947bd/46f5cbdef7d4 fscache DIO readahead support depends on the
+   newer fscache API and is deferred.
+
 5.4 and Android-specific adaptations
 ------------------------------------
 
@@ -192,6 +216,56 @@ Intentional omissions and deferred work
     tree's CONFIG_MMAP_READAROUND_LIMIT-aware do_sync_mmap_readahead() after
     the local ra_pages declarations, preserving the existing mmap
     read-around path.
+
+  - 44835d20b2a0 (b5d3bc648f80) completes the FGP_ENTRY cleanup: the
+    FGP_ENTRY support and mapping_get_entry() were already present from
+    807d29da11b4, this removes find_lock_entry() and switches shmem to
+    pagecache_get_page(FGP_ENTRY|FGP_HEAD|FGP_LOCK).  The swap_state
+    find_get_incore_page() hunk is not applicable because this tree lacks
+    that helper, and the exported find_get_entry() ABI wrapper is kept.
+    The bc5a301120f3 rename is already present via that same earlier
+    backport.
+
+  - c49f50d1983d (e1c5398d54af) applied cleanly.
+
+  - ed98b0159fa9 (e734d4701c01) adapts the mapping_seek_hole_data() fix
+    to this tree's static find_get_entry_xas() helper while retaining the
+    exported find_get_entry() page/subpage ABI wrapper.
+
+  - d4388340ae0b (a6071012a1ae) adapts the exfat hunk to the local
+    fs/exfat/exfat_super.c layout; the gfs2 withdrawn check is dropped as
+    upstream does because the readahead callback returns void, and the
+    iomap comment hunk uses the local wording.
+
+  - 2332319625cc (812fb9640325) applied cleanly.
+
+  - ba206a026ff4 (230c15a7c4e1) adapts extent_readahead() to this tree's
+    contiguous_readpages() helper, which takes the extent_io_tree argument,
+    and matches the local btrfs inode comment context.
+
+  - 6311f91f7647 (545c045fe123) adapts ext4_mpage_readahead() to the local
+    Android fscrypt bio helpers and bio_post_read_ctx path.
+
+  - 0c07a9f91ec0 (e88cf6618e73) applied cleanly.
+
+  - 0615090c5044 (97f646692663) adapts compressed erofs to this tree's
+    older z_erofs_vle_normalaccess_readpages() helper naming and local
+    3-page synchronous-decompression logic.
+
+  - 76a0294eb19b (a8665ce32eb5) adapts the fuse bad-inode check to the
+    local fuse_is_bad() helper.
+
+  - 8786fde8421c (1f09bd02d157) keeps the local single-page fscache
+    lookup in the NFS readahead filler instead of the newer per-page
+    fscache API, and skips the nfs_aop_readahead trace-event hunk because
+    this tree has no such tracepoint.  Local pageio accounting and stats
+    are preserved.
+
+  - 052e04a52dcd (3ff008cf9bc9) adapts CIFS to the local server selection
+    and cifs_sb->rsize field.  As upstream documents, list-based fscache
+    readahead reads are dropped for now; server-read pages are still
+    written to fscache by the completion path.  The aops smallbuf comment
+    now names cifs_readahead.
 
   - 4f0f586bf0c8 (const list_sort callbacks) remains skipped, so
     iomap_ioend_compare() retains non-const list_head arguments.
