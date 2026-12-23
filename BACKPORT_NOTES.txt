@@ -5,8 +5,8 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: ac18402cd39a
-Last CI-validated code tip: ac18402cd39a (GitHub Actions run 51351646379,
+Current code tip for this batch: c7b93a2281ea
+Last CI-validated code tip: 93a1eda00e65 (GitHub Actions run 51389786145,
 fogos_dev_defconfig)
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
@@ -75,7 +75,11 @@ The backport contains:
   - the folio-60 migration completion: movable_operations, aops->migrate_folio,
     filemap_migrate_folio(), conversion of the remaining filesystems and
     removal of aops->migratepage and the page-based migration compatibility
-    helpers, followed by the nobh and mpage writepages cleanups.
+    helpers, followed by the nobh and mpage writepages cleanups;
+  - the Maple Tree infrastructure and VMA maple-tree conversion series
+    (upstream 54a611b60590^..763ecb035029, including the coredump VMA
+    snapshot prerequisites), local VMA linked-list removal adaptations, and
+    the upstream regression and cleanup fixes through c154124fe925.
 
 Upstream commits are ported chronologically where possible.  Subjects use
 UPSTREAM: when the upstream change applies unmodified and BACKPORT: when a
@@ -214,6 +218,38 @@ Intentional omissions and deferred work
    changes 384d87ef2c95 (6c11a05509d8, truncate_bdev_range()) and
    e5113505904e (69f70db499cf, zone-reset page-cache discard) are ported
    with older 5.4 block-device layout adaptations.
+
+9. Maple Tree series
+
+   The Maple Tree implementation (54a611b60590 -> 6429d6b4c499) and the
+   VMA conversion series through 763ecb035029 (-> 843cd6f745f4) are ported in
+   dependency order, together with the prerequisite adaptations baceaf1c8b99
+   (7f2ca65bd222), df529cabb7a2 (d962af8232a3), and fb8090b699c3
+   (9c6c15a3f0e2).  Remaining VMA linked-list users in local cross-tree and
+   vendor code were converted in c5f191f5c680, eb2d35bada5c, and
+   ed83368e1059.  The coredump VMA snapshot chain (a07279c9a8cd through
+   182ea1d71750) was ported as the prerequisite for removing the linked-list
+   walk.
+
+   The upstream prerequisite commits d0cf3dd47f0, becc8cdb6cb, f683b9d6131,
+   de2b84d24b8, ef770d180eb, 9b580a1d60d, and 78ba531ff3e were skipped as not
+   needed by this tree.  The test-only commits fbeea9d117ea, e73cb368be37,
+   000a449345bb, cc86e0c2f306, c349fa1818d4, and e75e06a83923 were skipped,
+   and aa0eab8639ff and b9663a6ff828 were not ported.  The powerpc, s390
+   and x86 linked-list ports omit vdso_join_timens() hunks that do not exist
+   in this 5.4 tree.
+
+   Follow-up regression fixes ported after 763ecb035029 are 28c5609fb236
+   (8c497dc1177e), 92b7399695a5 (d38293f60764), 5789151e48ac
+   (45e7403a7469), a57b70519d1f (33c6053d0f66), 1db43d3f3733
+   (e50ddb83f5cd), cc674ab3c018 (a7edff46728e), f5ad5083404b
+   (9eec73678fa7), 6c28ca6485dd (10702398b099), and 675eaca1f441
+   (cab526e9c54a).  Upstream 1cd916d0340d is already covered by the
+   763ecb035029 adaptation.  The post-763 cleanups d0601a500c35
+   (6dc1bc957ccb) and c154124fe925 (c7b93a2281ea) are also ported.  Local
+   5.4 lacks arch_validate_flags(), so the close_and_free_vma label from
+   deb0f6562884 is incorporated into the 5789151e48ac adaptation and
+   deb0f6562884 was not applied separately.
 
 5.4 and Android-specific adaptations
 ------------------------------------
@@ -434,6 +470,21 @@ Intentional omissions and deferred work
     hpage_nr_pages() declaration order (1458bce90f19) and the
     filemap_fault()/read_folio EIO path (565b6c66868e).
 
+  - The Maple Tree series preserves this tree's 5.4 mmap_sem locking and the
+    include/linux/mmap_lock.h wrappers.  The 763ecb035029 port removes
+    __vma_link_list()/__vma_unlink_list() and preserves the local
+    vma_merge()/__vma_adjust() signatures, vma_merge() anon_name parameter,
+    brk/exit_mmap/unmap_region behavior, VM_DENYWRITE and VM_SHARED
+    inode/mapping accounting, and vendor code.  c154124fe925 adapts
+    __vma_link_file() to receive the mapping while keeping the local
+    VM_DENYWRITE i_writecount and VM_SHARED i_mmap_writable accounting.
+    cc674ab3c018 adapts unmap_and_free_vma() to fput(vma->vm_file) and guards
+    mapping_unmap_writable() for file-less shared-anonymous mappings.
+    6c28ca6485dd keeps the local 7-argument can_vma_merge_after()
+    anon_name parameter.  The coredump VMA snapshot prerequisite chain
+    preserves this tree's binfmt_elf/binfmt_elf_fdpic layout and
+    struct coredump_params placement.
+
 Missing files and upstream-only code
 ------------------------------------
 
@@ -492,11 +543,14 @@ Validation for the current milestone:
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
-    arch/arm64/configs/vendor/fogos_stock-config were not touched.
+    arch/arm64/configs/vendor/fogos_stock-config were not touched;
+  - the Maple Tree batch code tip c7b93a2281ea is pending default-config CI
+    validation at the time of this notes update; earlier default-config
+    run 51389786145 completed successfully on 93a1eda00e65.
 
 Next steps:
-  - proceed to the maple tree backport in validated batches, porting its
-    missing upstream prerequisites in dependency order;
+  - finish validation of the Maple Tree batch and keep folio in sync with
+    folio-iomap;
   - then continue with MGLRU and per-VMA locks, and finish the remaining
     deferred DAX/fsdax and GUP folio conversions as their prerequisites
     become available;
