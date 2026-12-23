@@ -551,7 +551,7 @@ unsigned long invalidate_mapping_pages(struct address_space *mapping,
 							     page);
 				continue;
 			}
-			index += thp_nr_pages(page) - 1;
+			index += hpage_nr_pages(page) - 1;
 
 			ret = invalidate_inode_page(page);
 			unlock_page(page);
