@@ -119,7 +119,7 @@ static int cachefiles_read_reissue(struct cachefiles_object *object,
 			goto unlock_discard;
 
 		_debug("reissue read");
-		ret = bmapping->a_ops->readpage(NULL, backpage);
+		ret = bmapping->a_ops->read_folio(NULL, page_folio(backpage));
 		if (ret < 0)
 			goto discard;
 	}
@@ -282,7 +282,7 @@ installed_new_backing_page:
 	newpage = NULL;
 
 read_backing_page:
-	ret = bmapping->a_ops->readpage(NULL, backpage);
+	ret = bmapping->a_ops->read_folio(NULL, page_folio(backpage));
 	if (ret < 0)
 		goto read_error;
 
@@ -518,7 +518,7 @@ static int cachefiles_read_backing_file(struct cachefiles_object *object,
 		newpage = NULL;
 
 	reread_backing_page:
-		ret = bmapping->a_ops->readpage(NULL, backpage);
+		ret = bmapping->a_ops->read_folio(NULL, page_folio(backpage));
 		if (ret < 0)
 			goto read_error;
 
