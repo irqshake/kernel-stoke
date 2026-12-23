@@ -2369,7 +2369,7 @@ static int filemap_read_folio(struct file *file, filler_t filler,
 	if (!folio->mapping)	/* folio truncated */
 		return AOP_TRUNCATED_PAGE;
 	if (file)
-		shrink_readahead_size_eio(&file->f_ra);
+		shrink_readahead_size_eio(file, &file->f_ra);
 	return -EIO;
 }
 
@@ -3169,10 +3169,7 @@ page_not_uptodate:
 	 */
 	folio_clear_error(folio);
 	fpin = maybe_unlock_mmap_for_io(vmf, fpin);
-	if (mapping->a_ops->read_folio)
-		error = mapping->a_ops->read_folio(file, folio);
-	else
-		error = mapping->a_ops->readpage(file, &folio->page);
+	error = mapping->a_ops->read_folio(file, folio);
 	if (!error) {
 		folio_wait_locked(folio);
 		if (!folio_test_uptodate(folio))
