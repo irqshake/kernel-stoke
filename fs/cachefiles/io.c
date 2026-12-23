@@ -221,7 +221,7 @@ static int cachefiles_write(struct netfs_cache_resources *cres,
 	 * complain about the held lock when we return to userspace.
 	 */
 	inode = file_inode(file);
-	__sb_start_write(inode->i_sb, SB_FREEZE_WRITE);
+	__sb_start_write(inode->i_sb, SB_FREEZE_WRITE, true);
 	__sb_writers_release(inode->i_sb, SB_FREEZE_WRITE);
 
 	get_file(ki->iocb.ki_filp);
