@@ -230,7 +230,8 @@ Intentional omissions and deferred work
 
   - ed98b0159fa9 (e734d4701c01) adapts the mapping_seek_hole_data() fix
     to this tree's static find_get_entry_xas() helper while retaining the
-    exported find_get_entry() page/subpage ABI wrapper.
+    exported find_get_entry() page/subpage ABI wrapper, and uses the local
+    hpage_nr_pages() helper (fixed up in a follow-up commit after CI).
 
   - d4388340ae0b (a6071012a1ae) adapts the exfat hunk to the local
     fs/exfat/exfat_super.c layout; the gfs2 withdrawn check is dropped as

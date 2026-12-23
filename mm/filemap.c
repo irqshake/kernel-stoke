@@ -2178,7 +2178,7 @@ unsigned find_get_pages_range_tag(struct address_space *mapping, pgoff_t *index,
 
 		pages[ret] = page;
 		if (++ret == nr_pages) {
-			*index = page->index + thp_nr_pages(page);
+			*index = page->index + hpage_nr_pages(page);
 			goto out;
 		}
 		continue;
