@@ -433,7 +433,7 @@ static void netfs_rreq_unlock(struct netfs_read_request *rreq)
 		}
 
 		if (!pg_failed) {
-			for (i = 0; i < thp_nr_pages(page); i++)
+			for (i = 0; i < hpage_nr_pages(page); i++)
 				flush_dcache_page(page);
 			SetPageUptodate(page);
 		}
@@ -1015,7 +1015,7 @@ static void netfs_clear_thp(struct page *page)
 {
 	unsigned int i;
 
-	for (i = 0; i < thp_nr_pages(page); i++)
+	for (i = 0; i < hpage_nr_pages(page); i++)
 		clear_highpage(page + i);
 }
 
@@ -1124,7 +1124,7 @@ retry:
 	/* Expand the request to meet caching requirements and download
 	 * preferences.
 	 */
-	ractl._nr_pages = thp_nr_pages(page);
+	ractl._nr_pages = hpage_nr_pages(page);
 	netfs_rreq_expand(rreq, &ractl);
 	netfs_get_read_request(rreq);
 
