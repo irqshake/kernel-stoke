@@ -182,6 +182,10 @@ static void remove_vma(struct vm_area_struct *vma)
 	vm_area_free(vma);
 }
 
+static inline int mlock_future_check(struct mm_struct *mm,
+				     unsigned long flags,
+				     unsigned long len);
+
 /*
  * check_brk_limits() - Use platform specific check of range & verify mlock
  * limits.
