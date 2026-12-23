@@ -467,6 +467,28 @@ Validation for the current milestone:
     ac18402cd39a; this default-config build covers the folio-60,
     invalidate_lock and hidden-configuration follow-up commits
     (btrfs/incfs/virtio_balloon/cachefiles read_folio fixes included);
+  - GitHub Actions run 51352469484 completed successfully on
+    c9a5fdfb7feb in the default fogos_dev_defconfig configuration;
+  - GitHub Actions run 51385701635 completed successfully on temporary
+    feature-enabled validation commit 6a78afc18d23 (code tip
+    1c641ad5a5d6), validating the expanded feature/filesystem config
+    (THP, KSM, ZONE_DEVICE, DEVICE_PRIVATE, HMM_MIRROR, VIRTIO_BALLOON,
+    BTRFS, XFS, REISERFS, JFS, GFS2, OCFS2, NILFS2, UDF, NTFS, NFS,
+    CIFS, CEPH, CODA, AFS, 9P, FSCACHE/CACHEFILES, ecryptfs and the other
+    enabled legacy filesystems);
+  - feature-config validation uncovered and fixed missing or adapted
+    prerequisites: upstream 566d3362885a for the 2-argument
+    folio_account_cleaned() (bccec579becf), the 1a195336d26b memremap
+    refcount pointer adaptation (6630b809591d), the AFS read_folio
+    forward declaration (31bc93b62d3b), the ecryptfs buffer_head
+    include/CONFIG_BLOCK guard from 0af573780b0b (f6f89c7c4ceb), the
+    fscache folio_batch conversion for the removed pagevec_lookup()
+    (60e7a33c760e), the PROCESS_RECLAIM split_huge_pmd() argument order
+    (13b90e99059b), and upstream 48b0e01109f5 for reiserfs
+    AOP_FLAG_CONT_EXPAND removal (1c641ad5a5d6);
+  - the feature-enabled validation branch was temporary and was not
+    merged; its config override only enabled options to force compilation
+    of the converted feature/filesystem paths;
   - git diff --check and conflict-marker checks are clean;
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
