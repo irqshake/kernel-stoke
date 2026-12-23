@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/fscache-cache.h>
 #include <linux/buffer_head.h>
+#include <linux/pagemap.h>
 #include <linux/pagevec.h>
 #include <linux/slab.h>
 #include "internal.h"
@@ -1216,9 +1217,9 @@ void __fscache_uncache_all_inode_pages(struct fscache_cookie *cookie,
 				       struct inode *inode)
 {
 	struct address_space *mapping = inode->i_mapping;
-	struct pagevec pvec;
+	struct folio_batch fbatch;
 	pgoff_t next;
-	int i;
+	int i, j;
 
 	_enter("%p,%p", cookie, inode);
 
@@ -1227,21 +1228,24 @@ void __fscache_uncache_all_inode_pages(struct fscache_cookie *cookie,
 		return;
 	}
 
-	pagevec_init(&pvec);
+	folio_batch_init(&fbatch);
 	next = 0;
-	do {
-		if (!pagevec_lookup(&pvec, mapping, &next))
-			break;
-		for (i = 0; i < pagevec_count(&pvec); i++) {
-			struct page *page = pvec.pages[i];
-			if (PageFsCache(page)) {
-				__fscache_wait_on_page_write(cookie, page);
-				__fscache_uncache_page(cookie, page);
+	while (filemap_get_folios(mapping, &next, -1, &fbatch)) {
+		for (i = 0; i < folio_batch_count(&fbatch); i++) {
+			struct folio *folio = fbatch.folios[i];
+
+			for (j = 0; j < folio_nr_pages(folio); j++) {
+				struct page *page = folio_page(folio, j);
+
+				if (PageFsCache(page)) {
+					__fscache_wait_on_page_write(cookie, page);
+					__fscache_uncache_page(cookie, page);
+				}
 			}
 		}
-		pagevec_release(&pvec);
+		folio_batch_release(&fbatch);
 		cond_resched();
-	} while (next);
+	}
 
 	_leave("");
 }
