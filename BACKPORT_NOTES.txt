@@ -130,13 +130,14 @@ Intentional omissions and deferred work
    fscache APIs, which are not present in this 5.4 tree.  The
    .readpages address_space_operations member and the mm read_pages()
    fallback remain in place, so upstream 704528d895dd ("fs: Remove
-   ->readpages") is deferred with them.  Orangefs already has no
-   ->readpages operation in this tree, so 0c4b7cadd1ad is not required for
-   completing the ->readpages removal later.  CIFS keeps the old
-   single-page fscache readpage path and drops the list-based fscache
-   reads from readahead as upstream 052e04a52dcd did; the follow-up
-   0174ee9947bd/46f5cbdef7d4 fscache DIO readahead support depends on the
-   newer fscache API and is deferred.
+   ->readpages") is deferred with them.  These items are deferred until a
+   later prerequisite batch after the large-folio/mTHP milestone.
+   Orangefs already has no ->readpages operation in this tree, so
+   0c4b7cadd1ad is not required for completing the ->readpages removal
+   later.  CIFS keeps the old single-page fscache readpage path and drops
+   the list-based fscache reads from readahead as upstream 052e04a52dcd
+   did; the follow-up 0174ee9947bd/46f5cbdef7d4 fscache DIO readahead
+   support depends on the newer fscache API and is deferred as well.
 
 5.4 and Android-specific adaptations
 ------------------------------------
@@ -316,9 +317,13 @@ Validation for the current milestone:
     arch/arm64/configs/vendor/fogos_stock-config were not touched.
 
 Next steps:
-  - continue large-folio page-cache conversion: page_cache_ra_unbounded(),
-    read_pages() cleanup, generic filemap/truncate/migration/multi-index
-    handling, and remaining fs ->readahead callers;
+  - proceed with the large-folio/mTHP milestone: continue large-folio
+    page-cache conversion including page_cache_ra_unbounded(),
+    read_pages() cleanup, and generic filemap/truncate/migration/
+    multi-index handling;
+  - defer the netfs helper library/fscache prerequisite batch, the
+    Ceph/9p/AFS ->readahead conversions, and upstream 704528d895dd
+    ("fs: Remove ->readpages") until after the large-folio/mTHP milestone;
   - port missing upstream prerequisites rather than inventing local fixes;
   - under the expanded full-conversion plan, reopen the deferred DAX/fsdax
     chain when its conversions are reached;
