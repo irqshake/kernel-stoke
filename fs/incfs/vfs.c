@@ -49,7 +49,7 @@ static int dir_rename(struct inode *old_dir, struct dentry *old_dentry,
 
 static int file_open(struct inode *inode, struct file *file);
 static int file_release(struct inode *inode, struct file *file);
-static int read_single_page(struct file *f, struct page *page);
+static int read_single_folio(struct file *f, struct folio *folio);
 static long dispatch_ioctl(struct file *f, unsigned int req, unsigned long arg);
 
 static ssize_t pending_reads_read(struct file *f, char __user *buf, size_t len,
@@ -119,8 +119,7 @@ static const struct dentry_operations incfs_dentry_ops = {
 };
 
 static const struct address_space_operations incfs_address_space_ops = {
-	.readpage = read_single_page,
-	/* .readpages = readpages */
+	.read_folio = read_single_folio,
 };
 
 static const struct file_operations incfs_file_ops = {
@@ -793,8 +792,9 @@ static struct dentry *open_or_create_index_dir(struct dentry *backing_dir,
 	return index_dentry;
 }
 
-static int read_single_page(struct file *f, struct page *page)
+static int read_single_folio(struct file *f, struct folio *folio)
 {
+	struct page *page = &folio->page;
 	loff_t offset = 0;
 	loff_t size = 0;
 	ssize_t bytes_to_read = 0;
@@ -836,13 +836,13 @@ static int read_single_page(struct file *f, struct page *page)
 		zero_user(page, read_result, PAGE_SIZE - read_result);
 
 	if (result == 0)
-		SetPageUptodate(page);
+		folio_mark_uptodate(folio);
 	else
-		SetPageError(page);
+		folio_set_error(folio);
 
-	flush_dcache_page(page);
+	flush_dcache_folio(folio);
 	kunmap(page);
-	unlock_page(page);
+	folio_unlock(folio);
 	return result;
 }
 
