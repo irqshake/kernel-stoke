@@ -5,8 +5,8 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: c7b93a2281ea
-Last CI-validated code tip: 93a1eda00e65 (GitHub Actions run 51389786145,
+Current code tip for this batch: 816aad04b241 (mmap-lock-stage)
+Last CI-validated code tip: 3edc207d1ec3 (GitHub Actions run 51552449432,
 fogos_dev_defconfig)
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
@@ -79,7 +79,15 @@ The backport contains:
   - the Maple Tree infrastructure and VMA maple-tree conversion series
     (upstream 54a611b60590^..763ecb035029, including the coredump VMA
     snapshot prerequisites), local VMA linked-list removal adaptations, and
-    the upstream regression and cleanup fixes through c154124fe925.
+    the upstream regression and cleanup fixes through c154124fe925;
+  - the complete upstream v5.8 mmap locking API series
+    (9740ca4e95b4..c1e8d7c6a7a6), the upstream KCSAN series
+    (9716e57a0195..1f44328ea24c), including the prerequisite
+    instrumented-bitops, READ_ONCE/WRITE_ONCE and KCSAN consumer fixes,
+    the arm64 KCSAN enablement (dd03762ab608) with its udelay recursion
+    fix (5eaec4cf41a8), the READ_ONCE/WRITE_ONCE caller prerequisites
+    c34787fcc90f (xsk) and AOSP 02bae3e08ff4 (Incremental FS), and the
+    Clang 16+ KCSAN runtime memcpy/memset/memmove support 7c201739beef.
 
 Upstream commits are ported chronologically where possible.  Subjects use
 UPSTREAM: when the upstream change applies unmodified and BACKPORT: when a
@@ -250,6 +258,75 @@ Intentional omissions and deferred work
    5.4 lacks arch_validate_flags(), so the close_and_free_vma label from
    deb0f6562884 is incorporated into the 5789151e48ac adaptation and
    deb0f6562884 was not applied separately.
+
+10. mmap_lock and KCSAN series
+
+   The upstream mmap locking API series (9740ca4e95b4 -> c1e8d7c6a7a6)
+   is ported.  The initial rwsem-wrapper commit 9740ca4e95b4 was already
+   present through the existing stable backport b524137fa1d8 and was not
+   duplicated.  0cc55a0213a0 adds mmap_read_trylock_non_owner(); its
+   rwsem_release() call is adapted by bcbe708270d5 to the 5.4 lockdep API,
+   which takes the explicit read count argument (1).  0adf65f53aae (DMA
+   reservations conversion) is skipped because this tree has no
+   dma_resv_lockdep().
+
+   The KCSAN series from 9716e57a0195 through 1f44328ea24c is ported in
+   dependency order.  The prerequisite 81d2c6f81996 (kasan: support
+   instrumented bitops combined with generic bitops) is ported before
+   27f937cc810a.  The READ_ONCE/WRITE_ONCE rework prerequisites
+   a5460b5e5fb8, 9e343b467c70, dee081bf8f82, 549887271a96,
+   10223c5286f7, 5872f1a2e5c7, b16d8ecf4fa1, 8d4beed7bbc7,
+   1fd76043ecb0, and b398ace5d2ea are ported together with the KCSAN
+   consumer fixes 514cc55b01eb (netfilter) and 9b4fb5cec031
+   (fault_inject).  The final compiler.h/compiler_types.h commits
+   44b97dccb229, 95c094fccb85, eb73876c7431, and 1f44328ea24c complete
+   the KCSAN integration.
+
+   The x86 kexec/purgatory commit 8efbc518b884 is skipped because it
+   touches x86 kexec EFI setup_data reservation unrelated to KCSAN and the
+   target configuration; e2ac07c06058 is skipped because
+   its purgatory GCOV/UBSAN/BRANCH_PROFILING disable options are already
+   present in the local arch/x86/purgatory/Makefile; and e4160b2e4b02 is
+   skipped because it only adds the purgatory.chk build-time symbol check,
+   which is not required for KCSAN and conflicts with the local Android
+   purgatory build adjustments.  5099a722e972 is already present in the
+   local scripts/checkpatch.pl.  bf07132f96d4 is already present through
+   stable commit 06a90303633f.  The upstream consumer fixes 9a8939490d40
+   (net: tls) and c6a771d93233 (arm64 csum) are not applicable: this tree
+   lacks the READ_ONCE(sk->sk_prot) pattern in net/tls/tls_main.c and does
+   not have arch/arm64/lib/csum.c.
+
+   The arm64 KCSAN enablement dd03762ab608 is ported as 697917ffba70.
+   The 5.4 tree predates the nvhe hyp split, so KCSAN sanitization is
+   disabled in arch/arm64/kvm/hyp/Makefile instead of
+   arch/arm64/kvm/hyp/nvhe/Makefile; the Kconfig context follows the local
+   KASAN selects.  The direct follow-up fix 5eaec4cf41a8 (disable KCSAN
+   instrumentation in delay.o to avoid recursively triggering a watchpoint
+   in udelay) is ported as 957e8fc70a38 and adapted to the local
+   arch/arm64/lib/Makefile object list.  The later arm64 missing-barrier
+   detection enhancement 4d09caec2fab is deferred because it depends on
+   KCSAN_STRICT/KCSAN_WEAK_MEMORY support that is not part of the current
+   KCSAN series.
+
+   The KCSAN-enabled build exposed two remaining 5.4/Android callers using
+   the stricter scalar-only READ_ONCE()/WRITE_ONCE() macros on structures.
+   Upstream c34787fcc90f removes the two unnecessary READ_ONCE() wrappers
+   around xsk ring descriptor reads and is ported as 1ce2af7aaea1, with its
+   hunks adapted to the local 5.4 xskq_validate_addr() and
+   xskq_validate_desc() names (the 5.6 xsk naming refactor is not present).
+   AOSP 02bae3e08ff4 replaces READ_ONCE()/WRITE_ONCE() of struct
+   read_log_state in Incremental FS log_read() with memcpy(); it is ported
+   unchanged as 3edc207d1ec3.  Without these fixes clang emits unresolved
+   __compiletime_assert_* calls at the final vmlinux link.
+
+   The KCSAN-enabled build with the newer CI Clang (16+) then failed at
+   the final vmlinux link with undefined __tsan_memset, __tsan_memcpy and
+   __tsan_memmove symbols emitted for mem* operations in instrumented
+   code (for example fs/f2fs/recovery.c).  Upstream 7c201739beef adds
+   those runtime wrappers to kernel/kcsan/core.c and is ported as
+   816aad04b241; the wrappers truncate the checked length to
+   MAX_ENCODABLE_SIZE and call check_access() before forwarding to the
+   real mem* routine.
 
 5.4 and Android-specific adaptations
 ------------------------------------
@@ -485,6 +562,26 @@ Intentional omissions and deferred work
     preserves this tree's binfmt_elf/binfmt_elf_fdpic layout and
     struct coredump_params placement.
 
+  - The mmap_lock and KCSAN backports preserve this tree's Android
+    compiler_types.h layout and its existing 5.4 KCSAN conventions.
+    bcbe708270d5 adapts upstream 0cc55a0213a0 to the 5.4 lockdep
+    rwsem_release() read-count argument.  The READ_ONCE/WRITE_ONCE rework
+    keeps the KCSAN atomic checks and data_race() wrappers until
+    44b97dccb229 removes them, and 95c094fccb85 applies the final
+    __unqual_scalar_typeof()/__kcsan_{disable,enable}_current()
+    data_race() macro form.  The READ_ONCE_NOCHECK() comment keeps this
+    tree's existing shorter wording.  The arm64 KCSAN enablement adapts
+    to the 5.4 KVM hyp Makefile layout (arch/arm64/kvm/hyp/Makefile
+    instead of arch/arm64/kvm/hyp/nvhe/Makefile) and uses the local
+    cc-option() spelling for -mno-outline-atomics.  The xsk prerequisite
+    c34787fcc90f (1ce2af7aaea1) is adapted only in context to the local
+    xskq_validate_addr()/xskq_validate_desc() names; AOSP 02bae3e08ff4
+    (3edc207d1ec3) applies unchanged to Incremental FS.  The KCSAN mem*
+    runtime commit 7c201739beef (816aad04b241) omits the unported
+    linux/minmax.h include because 5.4 provides min_t() via linux/kernel.h,
+    and drops the explicit instruction-pointer argument from its
+    check_access() calls to match the 5.4 KCSAN runtime signature.
+
 Missing files and upstream-only code
 ------------------------------------
 
@@ -544,14 +641,33 @@ Validation for the current milestone:
   - every commit in the backport range has the required sign-off;
   - the 12 pre-existing dirty netfilter files and
     arch/arm64/configs/vendor/fogos_stock-config were not touched;
-  - the Maple Tree batch code tip c7b93a2281ea is pending default-config CI
-    validation at the time of this notes update; earlier default-config
-    run 51389786145 completed successfully on 93a1eda00e65.
+  - GitHub Actions run 51544519035 on mmap-lock-stage@838cc945abc9 failed
+    at the final vmlinux link because the stricter scalar-only
+    READ_ONCE()/WRITE_ONCE() enforcement exposed remaining structure
+    accesses in net/xdp/xsk_queue.h and fs/incfs/vfs.c
+    (__compiletime_assert_* symbols).  These were fixed by porting
+    1ce2af7aaea1 (upstream c34787fcc90f) and 3edc207d1ec3 (AOSP
+    02bae3e08ff4);
+  - GitHub Actions run 51552449432 completed successfully on
+    mmap-lock-stage@3edc207d1ec3 with fogos_dev_defconfig; this validates
+    the mmap_lock series, KCSAN backport, arm64 KCSAN enablement and the
+    two READ_ONCE/WRITE_ONCE prerequisite fixes in the default build;
+  - the KCSAN-enabled arm64 build on temporary branch kcsan-arm64-test
+    (config commit 0253c926e350 on code tip 3edc207d1ec3, run
+    51552373123) failed at the final vmlinux link with undefined
+    __tsan_memset/__tsan_memcpy/__tsan_memmove symbols because Clang 16+
+    emits those runtime calls for instrumented mem* operations.  This is
+    fixed by 816aad04b241 (upstream 7c201739beef);
+  - the re-run on temporary branch kcsan-arm64-test@ff2ce631c350 (code
+    tip 816aad04b241 plus temporary CONFIG_KCSAN=y config commit) passed
+    as GitHub Actions run 51557430995, validating the KCSAN-enabled arm64
+    build including the mem* runtime wrappers.
 
 Next steps:
-  - finish validation of the Maple Tree batch and keep folio in sync with
+  - finish validation of the mmap_lock/KCSAN arm64 stage and integrate
+    mmap-lock-stage into folio-iomap; then keep folio in sync with
     folio-iomap;
-  - then continue with MGLRU and per-VMA locks, and finish the remaining
+  - continue with MGLRU and per-VMA locks, and finish the remaining
     deferred DAX/fsdax and GUP folio conversions as their prerequisites
     become available;
   - port missing upstream prerequisites rather than inventing local fixes;
