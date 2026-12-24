@@ -750,7 +750,9 @@ Prerequisites ported in dependency order before the MGLRU series:
     confusion around eviction vs refault container") and
     ffcb5f5262b7 ("workingset: refactor LRU refault to expose refault
     recency check"), the sysfs_emit prerequisite 8ef9c32a12a8, and the
-    pte_offset_map_nolock() prerequisite 0d940a9b270b.
+    pte_offset_map_nolock() prerequisite 0d940a9b270b;
+  - the generic pud_index() fallback from 974b9b2c68f3, needed when PUD
+    is folded (CONFIG_PGTABLE_LEVELS=3 on arm64).
 
 Local 5.4/folio/vendor adaptations (also recorded per commit):
   - mm/vmscan.c remains partially page-based; shrink_folio_list() keeps
@@ -776,6 +778,14 @@ Local 5.4/folio/vendor adaptations (also recorded per commit):
   - 52fc048320ad applies that helper in walk_pte_range(); the local
     function has an extra mem_cgroup local variable, so the same
     conversion was applied manually.
+  - the local 5.4 tree also predates 974b9b2c68f3's page-table helper
+    consolidation, so 9623baba2bbf adds only the generic pud_index()
+    fallback needed by MGLRU walk_pud_range() when PUD is folded (arm64
+    39-bit VA uses CONFIG_PGTABLE_LEVELS=3).
+  - local shrink_node() still returns bool although its callers ignore
+    the result, while MGLRU v6.5 assumes void; 388f0b4fc657 keeps the
+    local bool signature and returns false from the lru_gen_shrink_node()
+    branch (lru_gen_shrink_node() resets kswapd_failures itself).
   - 3af0191a594d, d7f1afd0e3ac and ffcb5f5262b7 are applied after the
     workingset prerequisites above; local lru_note_cost_page() is kept
     instead of adding lru_note_cost_refault().
@@ -804,11 +814,22 @@ Skipped or superseded upstream commits:
   - 0d940a9b270b is a scoped prerequisite port (only the helper needed by
     MGLRU is taken); the unrelated 32-patch pte_offset_map failure series
     was not pulled in.
+  - 974b9b2c68f3 is also a scoped prerequisite port (9623baba2bbf): only
+    the generic pud_index() fallback needed with folded PUD is taken, not
+    the architecture-wide pte_offset consolidation.
 
 Validation status for this batch:
-  - all local commits after f51b4ba17e99, including MGLRU and the arm64
-    defconfig enablement, still require GitHub Actions validation;
-  - the last validated dev tip is f51b4ba17e99 (run 51593349309).
+  - run 51630514430 on 973fb25e387b failed to compile mm/vmscan.c because
+    pud_index() was missing with folded PUD and shrink_node()'s MGLRU
+    early return left a bool function without a value; both were fixed
+    by 9623baba2bbf and 388f0b4fc657;
+  - run 51632181695 on 388f0b4fc657 passed, validating the MGLRU v6.5
+    backport, CONFIG_LRU_GEN=y/CONFIG_LRU_GEN_ENABLED=y enablement and
+    the two build fixes;
+  - dev-2 (maple tree RCU-mode fixes and OOM cleanup) was merged into
+    dev as bb6c25f48083, and run 51636023207 on that merge tip passed,
+    validating the combined tree (this notes update is the only later
+    change).
 
 Next steps:
   - continue with MGLRU first, then the remaining deferred DAX/fsdax and GUP
