@@ -5,11 +5,12 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the dev, folio and folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 01ca1b73099e (dev, per-VMA lock batch;
-not yet CI-validated)
-Last CI-validated code tip: 816aad04b241 (KCSAN-enabled arm64 run
-51557430995; same code as integration tip 22679fcc7d38 except notes) and
-3edc207d1ec3 (default fogos_dev_defconfig run 51552449432)
+Current code tip for this batch: 9e25964b9af6 (dev, per-VMA lock batch;
+CI-validated by run 51580143930)
+Last CI-validated code tip: 9e25964b9af6 (arm64 fogos_dev_defconfig run
+51580143930); previous folio/KCSAN tips 816aad04b241 (KCSAN-enabled arm64
+run 51557430995; same code as integration tip 22679fcc7d38 except notes)
+and 3edc207d1ec3 (default fogos_dev_defconfig run 51552449432)
 Branches: dev for per-VMA lock work; folio and folio-iomap remain the
 previously validated folio branch tips
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
@@ -616,6 +617,10 @@ Intentional omissions and deferred work
     set_mempolicy_home_node() syscall and adapts do_mbind() to the local
     mbind_range()/VMA iterator layout. The local PER_VMA_LOCK_STATS entry
     layout in mm/Kconfig.debug is preserved.
+    9c29b961d453 explicitly enables CONFIG_PER_VMA_LOCK=y in
+    arch/arm64/configs/fogos_dev_defconfig.  9e25964b9af6 adapts the older
+    local ttm_bo_vm.c local-VMA copy from struct assignment to memcpy()
+    because vm_flags is now a const union member.
 
 Missing files and upstream-only code
 ------------------------------------
@@ -705,15 +710,16 @@ Validation for the current milestone:
     code tree was already covered by default-config run 51552449432 and
     KCSAN-enabled run 51557430995, so the remaining integration run is
     pending account billing resolution.
-  - per-VMA lock batch tip 01ca1b73099e has not yet been compiled: no local
-    kernel build toolchain is available in the backport environment and the
-    account billing/spending-limit block still prevents GitHub Actions job
-    startup (run 51558222347 did not start); no further workflow dispatch was
-    made for this batch.
+  - default-config run 51578367415 on dev code tip 9c29b961d453 (per-VMA
+    lock batch with CONFIG_PER_VMA_LOCK=y) failed in
+    drivers/gpu/drm/ttm/ttm_bo_vm.c because the local 5.4 cvma copy used
+    struct assignment after vm_flags became a const union member.  This is
+    fixed by 9e25964b9af6 (memcpy() for the local copy);
+  - default-config run 51580143930 on dev code tip 9e25964b9af6 passed,
+    validating the per-VMA lock baseline, v6.5 correctness fixes, Kconfig
+    enablement and build fix (this notes update is the only later change).
 
 Next steps:
-  - resolve the GitHub Actions billing/spending-limit block and re-run
-    the default-config workflow on dev tip 01ca1b73099e;
   - continue with MGLRU first, then the remaining deferred DAX/fsdax and GUP
     folio conversions as their prerequisites become available; mTHP remains
     a separate follow-up;
