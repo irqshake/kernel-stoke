@@ -21,6 +21,10 @@
 #include <linux/regulator/consumer.h>
 #include <linux/platform_device.h>
 #include <linux/notifier.h>
+#include <linux/kref.h>
+#include <linux/bitmap.h>
+#include <linux/string.h>
+#include <linux/list.h>
 
 #define RESET_LOW_SLEEP_MIN_US 5000
 #define RESET_LOW_SLEEP_MAX_US (RESET_LOW_SLEEP_MIN_US + 100)
@@ -34,28 +38,128 @@
 #endif
 
 struct FPS_data {
+	struct kref refs;
 	unsigned int enabled;
 	unsigned int state;
 	struct blocking_notifier_head nhead;
 };
+
+/*
+ * fpsData used to be devm_kzalloc()'d and published straight into a
+ * file-scope global, which fpc1020_remove() never cleared.  devm
+ * releases the memory as soon as remove returns, but
+ * FPS_register_notifier(), FPS_unregister_notifier() and FPS_notify()
+ * are EXPORT_SYMBOL_GPL and are reached from other drivers - the
+ * synaptics touchscreen calls the first two through weak stubs that
+ * resolve to these - so any of them running across a remove was left
+ * dereferencing freed memory.
+ *
+ * It is now reference counted and kfree()'d by its last holder instead,
+ * so remove can withdraw it from the global but cannot free it while a
+ * caller still holds it.  fpsData is only read or written under
+ * fps_data_lock; the operations themselves run without that lock, since
+ * blocking_notifier_call_chain() sleeps and may re-enter these APIs -
+ * hence a kref rather than a mutex held across the work.  All three
+ * entry points are called from process context (sysfs writes, a
+ * workqueue worker, a remove path) and never from IRQ, so taking the
+ * mutex is always safe.
+ */
+static DEFINE_MUTEX(fps_data_lock);
 static struct FPS_data *fpsData;
 
-struct FPS_data *FPS_init(struct device *dev)
+static void fps_data_release(struct kref *ref)
 {
-	struct FPS_data *mdata = devm_kzalloc(dev,
-			sizeof(struct FPS_data), GFP_KERNEL);
-	if (mdata) {
-		BLOCKING_INIT_NOTIFIER_HEAD(&mdata->nhead);
-		pr_debug("%s: FPS notifier data structure init-ed\n", __func__);
-	}
+	struct FPS_data *mdata = container_of(ref, struct FPS_data, refs);
+
+	if (mdata->nhead.head)
+		pr_warn("%s: notifier chain still had clients on teardown\n",
+			__func__);
+
+	kfree(mdata);
+}
+
+/*
+ * Take a reference to the published object, or NULL if the sensor is
+ * gone.  The read and the kref_get are both under fps_data_lock, and
+ * fpc1020_fps_data_unpublish() clears the global under the same lock
+ * before dropping the publisher's reference, so there is no window in
+ * which a caller can read a pointer whose last reference is already
+ * gone.
+ */
+static struct FPS_data *fps_data_get(void)
+{
+	struct FPS_data *mdata;
+
+	mutex_lock(&fps_data_lock);
+	mdata = fpsData;
+	if (mdata)
+		kref_get(&mdata->refs);
+	mutex_unlock(&fps_data_lock);
+
 	return mdata;
+}
+
+static void fps_data_put(struct FPS_data *mdata)
+{
+	if (mdata)
+		kref_put(&mdata->refs, fps_data_release);
+}
+
+/*
+ * Refuses a second instance rather than replacing the published
+ * pointer, so a re-probe cannot leave an older object reachable
+ * through the global while a newer one is in use.
+ */
+static int FPS_init(struct device *dev)
+{
+	struct FPS_data *mdata;
+	int rc = 0;
+
+	mdata = kzalloc(sizeof(*mdata), GFP_KERNEL);
+	if (!mdata)
+		return -ENOMEM;
+
+	BLOCKING_INIT_NOTIFIER_HEAD(&mdata->nhead);
+	kref_init(&mdata->refs);
+
+	mutex_lock(&fps_data_lock);
+	if (fpsData) {
+		mutex_unlock(&fps_data_lock);
+		pr_err("%s: FPS data already published, refusing a second instance\n",
+			__func__);
+		kfree(mdata);
+		return -EBUSY;
+	}
+	fpsData = mdata;
+	mutex_unlock(&fps_data_lock);
+
+	pr_debug("%s: FPS notifier data structure init-ed\n", __func__);
+	return rc;
+}
+
+static void fpc1020_fps_data_unpublish(void)
+{
+	struct FPS_data *mdata;
+
+	mutex_lock(&fps_data_lock);
+	mdata = fpsData;
+	fpsData = NULL;
+	mutex_unlock(&fps_data_lock);
+
+	/*
+	 * Outside the lock: the object may still be alive because a
+	 * caller took a reference before we withdrew it, and freeing it
+	 * must not be able to block a concurrent fps_data_get().
+	 */
+	if (mdata)
+		kref_put(&mdata->refs, fps_data_release);
 }
 
 int FPS_register_notifier(struct notifier_block *nb,
 	unsigned long stype, bool report)
 {
 	int error;
-	struct FPS_data *mdata = fpsData;
+	struct FPS_data *mdata = fps_data_get();
 
 	if (!mdata)
 		return -ENODEV;
@@ -71,6 +175,7 @@ int FPS_register_notifier(struct notifier_block *nb,
 				stype, (void *)&state);
 		pr_debug("%s: FPS reported state %d\n", __func__, state);
 	}
+	fps_data_put(mdata);
 	return error;
 }
 EXPORT_SYMBOL_GPL(FPS_register_notifier);
@@ -79,7 +184,7 @@ int FPS_unregister_notifier(struct notifier_block *nb,
 		unsigned long stype)
 {
 	int error;
-	struct FPS_data *mdata = fpsData;
+	struct FPS_data *mdata = fps_data_get();
 
 	if (!mdata)
 		return -ENODEV;
@@ -92,13 +197,14 @@ int FPS_unregister_notifier(struct notifier_block *nb,
 		pr_info("%s: FPS sensor %lu no clients\n", __func__, stype);
 	}
 
+	fps_data_put(mdata);
 	return error;
 }
 EXPORT_SYMBOL_GPL(FPS_unregister_notifier);
 
 static void FPS_notify(unsigned long stype, int state)
 {
-	struct FPS_data *mdata = fpsData;
+	struct FPS_data *mdata = fps_data_get();
 
 	pr_debug("%s: Enter", __func__);
 
@@ -107,6 +213,7 @@ static void FPS_notify(unsigned long stype, int state)
 		return;
 	} else if (!mdata->enabled) {
 		pr_debug("%s: !mdata->enabled", __func__);
+		fps_data_put(mdata);
 		return;
 	}
 
@@ -120,20 +227,28 @@ static void FPS_notify(unsigned long stype, int state)
 		pr_debug("%s: FPS notification sent\n", __func__);
 	} else
 		pr_warn("%s: mdata->state==state", __func__);
+
+	fps_data_put(mdata);
 }
 
 struct fpc1020_data {
 	struct device *dev;
 #ifdef CONFIG_INPUT_MISC_FPC1020_SAVE_TO_CLASS_DEVICE
 	struct device *class_dev;
+	/* device number and region minor this instance owns */
+	dev_t class_devno;
+	int class_minor;
 #endif
 	struct platform_device *pdev;
 	struct notifier_block nb;
 	int irq_gpio;
 	int irq_num;
-	unsigned int irq_cnt;
+	atomic_t irq_cnt;
 	int rst_gpio;
 	int pwr_gpio;
+	/* serialises the regulator/gpio power transition; see
+	 * fpc1020_power_on() */
+	struct mutex power_lock;
 	int power_enabled;
 	unsigned int  rgltr_ctrl_support; //whether regulator control is supported
 	struct regulator *pwr_supply;
@@ -141,15 +256,29 @@ struct fpc1020_data {
 	int pwr_load[1];
 };
 
+/*
+ * Serialised by fpc1020->power_lock.  Both are reached from process
+ * context only - probe, remove, and the hw_reset sysfs write - and
+ * neither calls the other, so a sleepable mutex is safe and there is no
+ * recursive path onto it.  power_enabled is read and written only under
+ * it, which is what makes a second concurrent enable or disable a no-op
+ * rather than a double regulator_enable().
+ */
 static int fpc1020_power_on(struct fpc1020_data *fpc1020)
 {
 	int rc = 0;
 	if(!fpc1020) return 0;
 
+	mutex_lock(&fpc1020->power_lock);
 	if (!fpc1020->power_enabled) {
 		if(fpc1020->rgltr_ctrl_support && !IS_ERR_OR_NULL(fpc1020->pwr_supply)) {
 			rc = regulator_enable(fpc1020->pwr_supply);
-			pr_warn(" %s : enable  pwr_supply return %d \n", __func__, rc);
+			if (rc)
+				dev_err(fpc1020->dev,
+					"%s: regulator_enable failed %d\n",
+					__func__, rc);
+			else
+				pr_debug("%s: pwr_supply enabled\n", __func__);
 		}
 		if (gpio_is_valid(fpc1020->pwr_gpio)) {
 			gpio_direction_output(fpc1020->pwr_gpio, 1);
@@ -161,6 +290,7 @@ static int fpc1020_power_on(struct fpc1020_data *fpc1020)
 			}
 		}
 	}
+	mutex_unlock(&fpc1020->power_lock);
 	return rc;
 }
 
@@ -168,16 +298,24 @@ int fpc1020_power_off(struct fpc1020_data *fpc1020)
 {
 	int rc = 0;
 	if(!fpc1020) return 0;
+
+	mutex_lock(&fpc1020->power_lock);
 	if (fpc1020->power_enabled) {
 		if (fpc1020->rgltr_ctrl_support  && !IS_ERR_OR_NULL(fpc1020->pwr_supply)) {
 			rc = regulator_disable(fpc1020->pwr_supply);
-			pr_warn(" %s : disable  pwr_supply return %d \n", __func__, rc);
+			if (rc)
+				dev_err(fpc1020->dev,
+					"%s: regulator_disable failed %d\n",
+					__func__, rc);
+			else
+				pr_debug("%s: pwr_supply disabled\n", __func__);
 		}
 		if (gpio_is_valid(fpc1020->pwr_gpio)) {
 			gpio_direction_output(fpc1020->pwr_gpio, 0);
 		}
 		fpc1020->power_enabled = 0;
 	}
+	mutex_unlock(&fpc1020->power_lock);
 	return rc;
 }
 
@@ -269,12 +407,23 @@ static ssize_t dev_enable_set(struct device *dev,
 		struct device_attribute *attr, const char *buf, size_t count)
 {
 	struct  fpc1020_data *fpc1020 = dev_get_drvdata(dev);
+	bool state;
+	int rc;
 
-	int state = (*buf == '1') ? 1 : 0;
+	/*
+	 * kstrtobool() rather than testing *buf == '1', which treated every
+	 * input that was not literally '1' as "disable" - a typo, an empty
+	 * write or a stray newline silently switched the sensor off.  It
+	 * also handles the trailing newline that a shell echo leaves on the
+	 * buffer, and rejects anything it does not recognise.
+	 */
+	rc = kstrtobool(buf, &state);
+	if (rc)
+		return rc;
 
 	FPS_notify(0xbeef, state);
 	dev_dbg(fpc1020->dev, "%s state = %d\n", __func__, state);
-	return 1;
+	return count;
 }
 static DEVICE_ATTR(dev_enable, S_IWUSR | S_IWGRP, NULL, dev_enable_set);
 
@@ -295,7 +444,7 @@ static ssize_t irq_cnt_get(struct device *device,
 {
 	struct fpc1020_data *fpc1020 = dev_get_drvdata(device);
 
-	return scnprintf(buffer, PAGE_SIZE, "%u\n", fpc1020->irq_cnt);
+	return scnprintf(buffer, PAGE_SIZE, "%d\n", atomic_read(&fpc1020->irq_cnt));
 }
 static DEVICE_ATTR(irq_cnt, S_IRUSR, irq_cnt_get, NULL);
 
@@ -347,7 +496,7 @@ static irqreturn_t fpc1020_irq_handler(int irq, void *handle)
 
 	pm_wakeup_event(fpc1020->dev, MAX_UP_TIME);
 	dev_dbg(fpc1020->dev, "%s\n", __func__);
-	fpc1020->irq_cnt++;
+	atomic_inc(&fpc1020->irq_cnt);
 #ifdef CONFIG_INPUT_MISC_FPC1020_SAVE_TO_CLASS_DEVICE
 	sysfs_notify(&fpc1020->class_dev->kobj, NULL, dev_attr_irq.attr.name);
 #else
@@ -364,6 +513,19 @@ static int fpc1020_request_named_gpio(struct fpc1020_data *fpc1020,
 	int rc;
 
 	*gpio = of_get_named_gpio(np, label, 0);
+	/*
+	 * of_find_gpiochip_by_xlate() reports a chip that has not been
+	 * registered yet as -EPROBE_DEFER, and of_get_named_gpio()
+	 * propagates it.  That is a "try again later", not a bad
+	 * property, so it has to reach the caller unchanged or the driver
+	 * binds once against a controller that was not ready and never
+	 * retries.  Every other negative is a genuine problem and keeps
+	 * the existing -EINVAL.
+	 */
+	if (*gpio == -EPROBE_DEFER) {
+		dev_info(dev, "gpio %s not ready, deferring probe\n", label);
+		return -EPROBE_DEFER;
+	}
 	if (!gpio_is_valid(*gpio)) {
 		dev_err(dev, "gpio %s is invalid\n", label);
 		return -EINVAL;
@@ -380,46 +542,120 @@ static int fpc1020_request_named_gpio(struct fpc1020_data *fpc1020,
 #ifdef CONFIG_INPUT_MISC_FPC1020_SAVE_TO_CLASS_DEVICE
 #define MAX_INSTANCE	5
 #define MAJOR_BASE	32
-static int fpc1020_create_sysfs(struct fpc1020_data *fpc1020, bool create) {
+
+/*
+ * The character-device region and the class are module-wide, not
+ * per-instance, and each instance takes one distinct minor out of them.
+ * Previously alloc_chrdev_region() ran on every create, so a second
+ * instance reserved a second range and overwrote the shared dev_no, and
+ * teardown destroyed the shared class and released one of the five
+ * minors the allocation had reserved.  One region, allocated on the
+ * first instance and released on the last, with a bitmap recording
+ * which minors are taken, keeps instance A's removal from taking
+ * anything instance B is still using.
+ */
+static DEFINE_MUTEX(fpc1020_class_lock);
+static struct class *fingerprint_class;
+static dev_t fpc1020_region;
+static unsigned long fpc1020_minor_taken;
+static unsigned int fpc1020_instance_count;
+
+static int fpc1020_create_sysfs(struct fpc1020_data *fpc1020, bool create)
+{
 	struct device *dev = fpc1020->dev;
-	static struct class *fingerprint_class;
-	static dev_t dev_no;
 	int rc = 0;
+	int minor;
+
+	mutex_lock(&fpc1020_class_lock);
 
 	if (create) {
-		rc = alloc_chrdev_region(&dev_no, MAJOR_BASE, MAX_INSTANCE, "fpc");
-		if (rc < 0) {
-			dev_err(dev, "%s alloc fingerprint class device MAJOR failed.\n", __func__);
-			goto ALLOC_REGION;
-		}
-		if (!fingerprint_class) {
+		if (fpc1020_instance_count == 0) {
+			rc = alloc_chrdev_region(&fpc1020_region, MAJOR_BASE,
+						  MAX_INSTANCE, "fpc");
+			if (rc < 0) {
+				dev_err(dev,
+					"%s alloc fingerprint region failed.\n",
+					__func__);
+				goto out_unlock;
+			}
+
 			fingerprint_class = class_create(THIS_MODULE, "fingerprint");
 			if (IS_ERR(fingerprint_class)) {
-				dev_err(dev, "%s create fingerprint class failed.\n", __func__);
 				rc = PTR_ERR(fingerprint_class);
 				fingerprint_class = NULL;
-				goto CLASS_CREATE_ERR;
+				goto unregister_region;
 			}
 		}
-		fpc1020->class_dev = device_create_with_groups(fingerprint_class, NULL,
-				MAJOR(dev_no), fpc1020, attribute_groups, "fpc1020");
+
+		minor = find_first_zero_bit(&fpc1020_minor_taken, MAX_INSTANCE);
+		if (minor >= MAX_INSTANCE) {
+			dev_err(dev, "%s no free minor left\n", __func__);
+			rc = -ENODEV;
+			goto release_class;
+		}
+		__set_bit(minor, &fpc1020_minor_taken);
+
+		fpc1020->class_minor = minor;
+		fpc1020->class_devno = MKDEV(MAJOR(fpc1020_region), minor);
+
+		fpc1020->class_dev = device_create_with_groups(fingerprint_class,
+				NULL, fpc1020->class_devno, fpc1020,
+				attribute_groups, "fpc1020");
 		if (IS_ERR(fpc1020->class_dev)) {
-			dev_err(dev, "%s create fingerprint class device failed.\n", __func__);
+			dev_err(dev, "%s create fingerprint class device failed.\n",
+				__func__);
 			rc = PTR_ERR(fpc1020->class_dev);
 			fpc1020->class_dev = NULL;
-			goto DEVICE_CREATE_ERR;
+			__clear_bit(minor, &fpc1020_minor_taken);
+			goto release_class;
 		}
-		return 0;
+
+		fpc1020_instance_count++;
+		goto out_unlock;
 	}
 
-	device_destroy(fingerprint_class, MAJOR(dev_no));
-	fpc1020->class_dev = NULL;
-DEVICE_CREATE_ERR:
-	class_destroy(fingerprint_class);
-	fingerprint_class = NULL;
-CLASS_CREATE_ERR:
-	unregister_chrdev_region(dev_no, 1);
-ALLOC_REGION:
+	/*
+	 * Teardown.  Only ever destroys what this instance created: its
+	 * own device node and its own minor.  The class and the region go
+	 * away with the last instance, not the first.
+	 */
+	if (fpc1020->class_dev) {
+		device_destroy(fingerprint_class, fpc1020->class_devno);
+		fpc1020->class_dev = NULL;
+	}
+	/*
+	 * The count is decremented only by an instance that actually holds
+	 * a minor, so a repeated teardown is idempotent.  class_dev and
+	 * class_minor already were, but decrementing unconditionally would
+	 * have let a second call drive the count to zero and take the class
+	 * and region away from a live peer.
+	 */
+	if (fpc1020->class_minor >= 0 && fpc1020->class_minor < MAX_INSTANCE) {
+		__clear_bit(fpc1020->class_minor, &fpc1020_minor_taken);
+		fpc1020->class_minor = -1;
+		if (fpc1020_instance_count)
+			fpc1020_instance_count--;
+	}
+
+	if (fpc1020_instance_count == 0) {
+		class_destroy(fingerprint_class);
+		fingerprint_class = NULL;
+		goto unregister_region;
+	}
+	goto out_unlock;
+
+release_class:
+	if (fpc1020_instance_count == 0 && fingerprint_class) {
+		class_destroy(fingerprint_class);
+		fingerprint_class = NULL;
+	}
+unregister_region:
+	if (fpc1020_instance_count == 0 && MAJOR(fpc1020_region)) {
+		unregister_chrdev_region(fpc1020_region, MAX_INSTANCE);
+		fpc1020_region = 0;
+	}
+out_unlock:
+	mutex_unlock(&fpc1020_class_lock);
 	return rc;
 }
 #endif
@@ -441,11 +677,13 @@ static int fpc1020_probe(struct platform_device *pdev)
             fpc_pinctrl_on(dev);
 	}
   #endif
-	fpsData = FPS_init(dev);
-
 	fpc1020->dev = dev;
+#ifdef CONFIG_INPUT_MISC_FPC1020_SAVE_TO_CLASS_DEVICE
+	fpc1020->class_minor = -1;
+#endif
 	dev_set_drvdata(dev, fpc1020);
 	fpc1020->pdev = pdev;
+	mutex_init(&fpc1020->power_lock);
 	fpc1020->power_enabled = 0;
 	fpc1020->pwr_supply = NULL;
 	if (!np) {
@@ -454,6 +692,13 @@ static int fpc1020_probe(struct platform_device *pdev)
 		goto exit;
 	}
 	fpc1020->pwr_gpio = of_get_named_gpio(np, "fp-gpio-ven", 0);
+	if (fpc1020->pwr_gpio == -EPROBE_DEFER) {
+		/* Controller not registered yet; retry rather than fall
+		 * back, or the sensor is wired with no power control. */
+		pr_info("pwr gpio not ready, deferring probe\n");
+		rc = -EPROBE_DEFER;
+		goto exit;
+	}
 	if (fpc1020->pwr_gpio < 0) {
 		pr_warn("failed to get pwr gpio!\n");
 		fpc1020->pwr_gpio = -1;
@@ -499,9 +744,14 @@ static int fpc1020_probe(struct platform_device *pdev)
 
 	rc = fpc1020_request_named_gpio(fpc1020, "irq",
 			&fpc1020->irq_gpio);
-	gpio_direction_input(fpc1020->irq_gpio);
 	if (rc)
 		goto exit;
+	/*
+	 * After the check, not before: on failure irq_gpio still holds a
+	 * negative errno, and gpio_direction_input() on one of those only
+	 * logs "invalid GPIO desc" and returns an error nobody reads.
+	 */
+	gpio_direction_input(fpc1020->irq_gpio);
 
 	rc = fpc1020_request_named_gpio(fpc1020, "rst",
 			&fpc1020->rst_gpio);
@@ -533,7 +783,7 @@ static int fpc1020_probe(struct platform_device *pdev)
 		goto exit;
 	}
 
-	fpc1020->irq_cnt = 0;
+	atomic_set(&fpc1020->irq_cnt, 0);
 	irqf = IRQF_TRIGGER_RISING | IRQF_ONESHOT;
 
 	rc = devm_request_threaded_irq(dev, gpio_to_irq(fpc1020->irq_gpio),
@@ -545,6 +795,28 @@ static int fpc1020_probe(struct platform_device *pdev)
 		goto irq_exit;
 	}
 	dev_dbg(dev, "requested irq %d\n", gpio_to_irq(fpc1020->irq_gpio));
+
+	/*
+	 * Published last, once nothing below can fail.  The object is a
+	 * module-wide global that FPS_init() refuses to overwrite, so
+	 * publishing it before the gpio and irq setup left a failed probe
+	 * with fpsData still set and its reference never dropped: nothing
+	 * on the error paths below withdrew it, and remove() does not run
+	 * when probe fails.  A retry then saw a non-NULL fpsData and took
+	 * -EBUSY, turning a -EPROBE_DEFER into a permanent probe failure.
+	 *
+	 * Nothing between here and the sysfs group or the irq handler reads
+	 * fpsData: the handler only bumps irq_cnt and calls sysfs_notify,
+	 * and the one sysfs writer goes through FPS_notify(), which takes
+	 * the NULL path from fps_data_get().  On failure the reference is
+	 * ours and unwound by returning; devm releases the irq, the sysfs
+	 * group and the regulator, and fpc1020_remove() is not involved.
+	 */
+	rc = FPS_init(dev);
+	if (rc) {
+		dev_err(dev, "FPS notifier init failed: %d\n", rc);
+		return rc;
+	}
 
 	/* Request that the interrupt should be wakeable */
 	enable_irq_wake(gpio_to_irq(fpc1020->irq_gpio));
@@ -580,6 +852,14 @@ err_pwr:
 static int fpc1020_remove(struct platform_device *pdev)
 {
 	struct  fpc1020_data *fpc1020 = dev_get_drvdata(&pdev->dev);
+
+	/*
+	 * Withdraw the notifier object first, before anything else is
+	 * torn down and before devm releases fpc1020.  This does not free
+	 * it if a caller already holds a reference; it only stops new
+	 * ones appearing, so the last holder frees it.
+	 */
+	fpc1020_fps_data_unpublish();
 
 	disable_irq(gpio_to_irq(fpc1020->irq_gpio));
 #ifdef CONFIG_INPUT_MISC_FPC1020_SAVE_TO_CLASS_DEVICE
