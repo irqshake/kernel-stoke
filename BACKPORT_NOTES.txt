@@ -5,10 +5,11 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the dev, folio and folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 716b88997985 (dev, multi-gen LRU v6.5
-batch plus arm64 defconfig enablement; pending CI validation)
-Last CI-validated code tip: f51b4ba17e99 (arm64 fogos_dev_defconfig run
-51593349309); earlier per-VMA lock code tip 9e25964b9af6 was validated by
+Current code tip for this batch: 5d57207873cb (dev, multi-gen LRU v6.5
+batch plus arm64 defconfig changes, with per-VMA locks disabled in
+fogos_dev_defconfig)
+Last CI-validated code tip: 5d57207873cb (arm64 fogos_dev_defconfig run
+51647213265); earlier per-VMA lock code tip 9e25964b9af6 was validated by
 run 51580143930, and the folio/KCSAN tips 816aad04b241 (KCSAN-enabled
 arm64 run 51557430995; code tip 3edc207d1ec3) and 3edc207d1ec3 (default
 fogos_dev_defconfig run 51552449432)
@@ -619,7 +620,11 @@ Intentional omissions and deferred work
     mbind_range()/VMA iterator layout. The local PER_VMA_LOCK_STATS entry
     layout in mm/Kconfig.debug is preserved.
     9c29b961d453 explicitly enables CONFIG_PER_VMA_LOCK=y in
-    arch/arm64/configs/fogos_dev_defconfig.  9e25964b9af6 adapts the older
+    arch/arm64/configs/fogos_dev_defconfig.  5d57207873cb disables it
+    again (# CONFIG_PER_VMA_LOCK is not set); d83ea65f8dc5 makes
+    PER_VMA_LOCK user-selectable (a bool prompt with default y) because
+    it was previously promptless def_bool y and could not be turned off
+    from a defconfig.  9e25964b9af6 adapts the older
     local ttm_bo_vm.c local-VMA copy from struct assignment to memcpy()
     because vm_flags is now a const union member.
 
@@ -828,8 +833,10 @@ Validation status for this batch:
     the two build fixes;
   - dev-2 (maple tree RCU-mode fixes and OOM cleanup) was merged into
     dev as bb6c25f48083, and run 51636023207 on that merge tip passed,
-    validating the combined tree (this notes update is the only later
-    change).
+    validating the combined tree;
+  - per-VMA locks were disabled in fogos_dev_defconfig by 5d57207873cb,
+    with Kconfig opt-out support in d83ea65f8dc5; run 51647213265 on that
+    tip passed (this notes update is the only later change).
 
 Next steps:
   - continue with MGLRU first, then the remaining deferred DAX/fsdax and GUP
