@@ -5,14 +5,15 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the dev, folio and folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 9e25964b9af6 (dev, per-VMA lock batch;
-CI-validated by run 51580143930)
-Last CI-validated code tip: 9e25964b9af6 (arm64 fogos_dev_defconfig run
-51580143930); previous folio/KCSAN tips 816aad04b241 (KCSAN-enabled arm64
-run 51557430995; same code as integration tip 22679fcc7d38 except notes)
-and 3edc207d1ec3 (default fogos_dev_defconfig run 51552449432)
-Branches: dev for per-VMA lock work; folio and folio-iomap remain the
-previously validated folio branch tips
+Current code tip for this batch: 716b88997985 (dev, multi-gen LRU v6.5
+batch plus arm64 defconfig enablement; pending CI validation)
+Last CI-validated code tip: f51b4ba17e99 (arm64 fogos_dev_defconfig run
+51593349309); earlier per-VMA lock code tip 9e25964b9af6 was validated by
+run 51580143930, and the folio/KCSAN tips 816aad04b241 (KCSAN-enabled
+arm64 run 51557430995; code tip 3edc207d1ec3) and 3edc207d1ec3 (default
+fogos_dev_defconfig run 51552449432)
+Branches: dev; folio and folio-iomap remain the previously validated
+folio branch tips
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
 plus a temporary validation branch enabling netfs/fscache/cachefiles/Ceph/9p/AFS
 
@@ -718,6 +719,96 @@ Validation for the current milestone:
   - default-config run 51580143930 on dev code tip 9e25964b9af6 passed,
     validating the per-VMA lock baseline, v6.5 correctness fixes, Kconfig
     enablement and build fix (this notes update is the only later change).
+
+Multi-gen LRU (v6.5 state)
+----------------------------
+
+The MGLRU backport targets the upstream v6.5 implementation, including
+the v6.1 core series, the v6.3 cleanups/refactors and the v6.4/v6.5
+correctness fixes.  The code is built and active by default on arm64:
+716b88997985 enables CONFIG_LRU_GEN=y and CONFIG_LRU_GEN_ENABLED=y in
+arch/arm64/configs/fogos_dev_defconfig.  The vendor stock config was not
+modified.
+
+Prerequisites ported in dependency order before the MGLRU series:
+  - the v5.5 reclaim-root, v5.8 LRU/workingset, per-lruvec lru_lock and
+    v5.10 migration-target allocation series, plus the demotion helpers
+    (can_demote(), can_age_anon_pages(), next_demotion_node(), MR_DEMOTION);
+  - the rstat flush and memcg protection prerequisites, including
+    45c7f7e1ef17 (local older effective-protection calculation kept);
+  - the swapcache stat prerequisite b6038942480e adapted to the local
+    seq_buf memcg stats, node_stat enum layout, folio migration and
+    page-based swap_state hooks;
+  - the random helpers 585cd5fe9f73 and e9a688bcb193 for
+    get_random_u32_below(), and the raw try_cmpxchg fallback prerequisite
+    29f006fdefe6 (x86 asm cmpxchg left unchanged);
+  - the pagewalk/access/p?d_leaf prerequisites 3afc423632a1,
+    3122e80efc0f, 93fab1b22ef7, 8aa82df3c123 and 757b2a4ab560;
+  - NODE_DATA preallocation 09f49dca570a and
+    arch_has_hw_nonleaf_pmd_young() 4aaf269c768d;
+  - the MGLRU workingset prerequisites f78dfc7b77d5 ("workingset: fix
+    confusion around eviction vs refault container") and
+    ffcb5f5262b7 ("workingset: refactor LRU refault to expose refault
+    recency check"), the sysfs_emit prerequisite 8ef9c32a12a8, and the
+    pte_offset_map_nolock() prerequisite 0d940a9b270b.
+
+Local 5.4/folio/vendor adaptations (also recorded per commit):
+  - mm/vmscan.c remains partially page-based; shrink_folio_list() keeps
+    its enum ttu_flags argument and unsigned long return, and
+    move_folios_to_lru() is page-based.  Android reclaim hooks and
+    CONFIG_BALANCE_ANON_FILE_RECLAIM behavior are preserved.
+  - struct lruvec owns lru_lock and struct pglist_data has no lru_lock;
+    lruvec_init() initializes it.  mem_cgroup_below_min()/_below_low()
+    and mem_cgroup_calculate_protection() keep their local one-argument
+    and legacy signatures, and there is no sc->proactive field (so
+    proactive-only paths use false/unconditional equivalents).
+  - per-node lru_gen_folio lists use the local maple-tree VMA layout,
+    local folio_update_gen()/lru_gen_look_around() conversion, page/folio
+    hybrid swap.c hooks, and local _do_fork()/exec_mmap() placement.
+  - MGLRU design docs and comments use Documentation/vm/multigen_lru.rst
+    (the tree predates the Documentation/mm reorg); the admin guide is
+    registered after memory-hotplug in the local admin-guide index.
+  - the local 5.4 tree predates the pte_offset_map[_lock]() failure
+    conversion series, so 0d940a9b270b only adds the MGLRU-needed
+    pte_offset_map_nolock() helper and leaves existing
+    pte_offset_map()/pte_offset_map_lock() callers unchanged; it uses
+    local pmd_read_atomic() in place of the absent pmdp_get_lockless().
+  - 52fc048320ad applies that helper in walk_pte_range(); the local
+    function has an extra mem_cgroup local variable, so the same
+    conversion was applied manually.
+  - 3af0191a594d, d7f1afd0e3ac and ffcb5f5262b7 are applied after the
+    workingset prerequisites above; local lru_note_cost_page() is kept
+    instead of adding lru_note_cost_refault().
+  - 9a52b2f32a09 was applied before bd02df412cbb, so 8ef9c32a12a8 had
+    its show_enabled() hunk context adapted to enabled_show().
+  - 07017acb0601 (admin guide) and 8be976a0937a use Documentation/vm, and
+    db19a43d9b3a adapts its comment context to the local
+    shrink_page_list() wording.
+
+Skipped or superseded upstream commits:
+  - 2a5e4e340b0f: already semantically superseded locally by
+    folio_matches_lruvec() plus
+    folio_lruvec_relock_irq()/folio_lruvec_relock_irqsave().
+  - aa1b67903a19: already semantically present locally via
+    __update_lru_size()/update_lru_size().
+  - e4fea72b1438: comment-only should_abort_scan() wording; superseded by
+    the later a579086c99ed refactor that replaced should_abort_scan()
+    with get_nr_to_reclaim().
+  - 919524402278 and 320080272892: memory-tiers refactors not needed for
+    the demotion helpers used by MGLRU v6.5.
+  - 7f576b2593a9: cached random helper commit not needed after
+    585cd5fe9f73/e9a688bcb193.
+  - 669281ee7ef7, bb5e7f234eac, a3235ea2a88b, b7108d66318a and
+    610d06576737: not part of v6.5; excluded from this v6.5-targeted
+    backport along with later v6.6+ MGLRU changes.
+  - 0d940a9b270b is a scoped prerequisite port (only the helper needed by
+    MGLRU is taken); the unrelated 32-patch pte_offset_map failure series
+    was not pulled in.
+
+Validation status for this batch:
+  - all local commits after f51b4ba17e99, including MGLRU and the arm64
+    defconfig enablement, still require GitHub Actions validation;
+  - the last validated dev tip is f51b4ba17e99 (run 51593349309).
 
 Next steps:
   - continue with MGLRU first, then the remaining deferred DAX/fsdax and GUP
