@@ -2,15 +2,16 @@ Linux 5.4 folio / iomap backport notes
 ======================================
 
 This file records the status and intentional differences of the upstream
-folio and iomap backport on the folio / folio-iomap branches.  Per-commit
+folio and iomap backport on the dev, folio and folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 816aad04b241 (mmap-lock-stage, integrated
-in folio-iomap and folio)
+Current code tip for this batch: 01ca1b73099e (dev, per-VMA lock batch;
+not yet CI-validated)
 Last CI-validated code tip: 816aad04b241 (KCSAN-enabled arm64 run
 51557430995; same code as integration tip 22679fcc7d38 except notes) and
 3edc207d1ec3 (default fogos_dev_defconfig run 51552449432)
-Branches: folio and folio-iomap (kept in sync after validation)
+Branches: dev for per-VMA lock work; folio and folio-iomap remain the
+previously validated folio branch tips
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
 plus a temporary validation branch enabling netfs/fscache/cachefiles/Ceph/9p/AFS
 
@@ -89,7 +90,16 @@ The backport contains:
     the arm64 KCSAN enablement (dd03762ab608) with its udelay recursion
     fix (5eaec4cf41a8), the READ_ONCE/WRITE_ONCE caller prerequisites
     c34787fcc90f (xsk) and AOSP 02bae3e08ff4 (Incremental FS), and the
-    Clang 16+ KCSAN runtime memcpy/memset/memmove support 7c201739beef.
+    Clang 16+ KCSAN runtime memcpy/memset/memmove support 7c201739beef;
+  - the per-VMA lock prerequisites and baseline: VM_DENYWRITE removal
+    (6128b3af2a5e), vm_flags_set/clear/reset/init wrapper conversion
+    (bc292ab00f6c..601c3c29dbeb), the v6.4 per-VMA lock series
+    (0b6cc04f3db3..e06f47a16573), and the v6.5 correctness fixes
+    (e4d86756159b, 6152e53d9671, 53156443a303, 0e2aba694866,
+    c137381f71ae, 33313a747e81, 1c7873e33645, fb49c455323f,
+    7686762d1ed0, b1f02b95758d, d8ab9f7b644a, 657b5146955e,
+    6c21e066f925); f96c48670319 (temporary CONFIG_PER_VMA_LOCK disable)
+    is intentionally omitted.
 
 Upstream commits are ported chronologically where possible.  Subjects use
 UPSTREAM: when the upstream change applies unmodified and BACKPORT: when a
@@ -584,6 +594,29 @@ Intentional omissions and deferred work
     and drops the explicit instruction-pointer argument from its
     check_access() calls to match the 5.4 KCSAN runtime signature.
 
+  - The per-VMA lock backport follows the local 5.4 layout rather than
+    upstream v6.4 vma_prepare()/vma_complete(): vma_start_write() and
+    detached marking are applied directly in local vma_expand(),
+    __vma_adjust(), do_brk_flags(), munmap_sidetree() and mmap_region().
+    The local mmap_region() uses vma_mas_store(); stack expansion uses
+    expand_upwards()/expand_downwards(); local vm_area_struct keeps the
+    const vm_flags union and lacks anon_vma_name, and vm_area_dup() was
+    adapted to allocate the separate vma_lock. Fault-handler paths keep
+    the local 3-argument handle_mm_fault() and local fault accounting: the
+    x86, arm64, powerpc and s390 VMA-lock fast paths use local done/out
+    labels and do not invent fault_signal_pending() or regs parameters;
+    FAULT_FLAG_VMA_LOCK is added in the local 5.4 bitmask style.
+    53156443a303 is adapted to the local handle_mm_fault() by skipping
+    PGFAULT counters when VM_FAULT_RETRY is returned, because this tree
+    lacks mm_account_fault() and sanitize_fault_flags().
+    lock_vma_under_rcu() remains anonymous-only (no vma_is_tcp() and no
+    MREMAP_DONTUNMAP prerequisite). d8ab9f7b644a is applied at the local
+    vma_expand() and __vma_adjust() anon_vma import sites because
+    dup_anon_vma() does not exist here. 6c21e066f925 omits the absent
+    set_mempolicy_home_node() syscall and adapts do_mbind() to the local
+    mbind_range()/VMA iterator layout. The local PER_VMA_LOCK_STATS entry
+    layout in mm/Kconfig.debug is preserved.
+
 Missing files and upstream-only code
 ------------------------------------
 
@@ -672,14 +705,18 @@ Validation for the current milestone:
     code tree was already covered by default-config run 51552449432 and
     KCSAN-enabled run 51557430995, so the remaining integration run is
     pending account billing resolution.
+  - per-VMA lock batch tip 01ca1b73099e has not yet been compiled: no local
+    kernel build toolchain is available in the backport environment and the
+    account billing/spending-limit block still prevents GitHub Actions job
+    startup (run 51558222347 did not start); no further workflow dispatch was
+    made for this batch.
 
 Next steps:
   - resolve the GitHub Actions billing/spending-limit block and re-run
-    the default-config workflow on the final folio-iomap/folio tip;
-  - keep folio in sync with folio-iomap;
-  - continue with MGLRU and per-VMA locks, and finish the remaining
-    deferred DAX/fsdax and GUP folio conversions as their prerequisites
-    become available;
+    the default-config workflow on dev tip 01ca1b73099e;
+  - continue with MGLRU first, then the remaining deferred DAX/fsdax and GUP
+    folio conversions as their prerequisites become available; mTHP remains
+    a separate follow-up;
   - port missing upstream prerequisites rather than inventing local fixes;
   - re-run CI after every batch and update this file when a documented
     limitation changes.
