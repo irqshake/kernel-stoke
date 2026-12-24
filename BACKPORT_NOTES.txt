@@ -5,9 +5,11 @@ This file records the status and intentional differences of the upstream
 folio and iomap backport on the folio / folio-iomap branches.  Per-commit
 details remain in each commit's "Backport note:" trailer.
 
-Current code tip for this batch: 816aad04b241 (mmap-lock-stage)
-Last CI-validated code tip: 3edc207d1ec3 (GitHub Actions run 51552449432,
-fogos_dev_defconfig)
+Current code tip for this batch: 816aad04b241 (mmap-lock-stage, integrated
+in folio-iomap and folio)
+Last CI-validated code tip: 816aad04b241 (KCSAN-enabled arm64 run
+51557430995; same code as integration tip 22679fcc7d38 except notes) and
+3edc207d1ec3 (default fogos_dev_defconfig run 51552449432)
 Branches: folio and folio-iomap (kept in sync after validation)
 CI validation: GitHub Actions build-kernel workflow, arm64 fogos_dev_defconfig,
 plus a temporary validation branch enabling netfs/fscache/cachefiles/Ceph/9p/AFS
@@ -661,12 +663,20 @@ Validation for the current milestone:
   - the re-run on temporary branch kcsan-arm64-test@ff2ce631c350 (code
     tip 816aad04b241 plus temporary CONFIG_KCSAN=y config commit) passed
     as GitHub Actions run 51557430995, validating the KCSAN-enabled arm64
-    build including the mem* runtime wrappers.
+    build including the mem* runtime wrappers;
+  - the mmap_lock/KCSAN work was fast-forward integrated into folio-iomap
+    and folio was synchronized to the same validated code tree.  GitHub
+    Actions run 51558222347 dispatched on folio-iomap code tip
+    22679fcc7d38 did not start because the account's Actions
+    billing/spending limit blocked job startup (no job steps ran); the
+    code tree was already covered by default-config run 51552449432 and
+    KCSAN-enabled run 51557430995, so the remaining integration run is
+    pending account billing resolution.
 
 Next steps:
-  - finish validation of the mmap_lock/KCSAN arm64 stage and integrate
-    mmap-lock-stage into folio-iomap; then keep folio in sync with
-    folio-iomap;
+  - resolve the GitHub Actions billing/spending-limit block and re-run
+    the default-config workflow on the final folio-iomap/folio tip;
+  - keep folio in sync with folio-iomap;
   - continue with MGLRU and per-VMA locks, and finish the remaining
     deferred DAX/fsdax and GUP folio conversions as their prerequisites
     become available;
