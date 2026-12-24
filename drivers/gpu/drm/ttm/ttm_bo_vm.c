@@ -38,6 +38,7 @@
 #include <linux/mm.h>
 #include <linux/pfn_t.h>
 #include <linux/rbtree.h>
+#include <linux/string.h>
 #include <linux/module.h>
 #include <linux/uaccess.h>
 #include <linux/mem_encrypt.h>
@@ -225,7 +226,7 @@ static vm_fault_t ttm_bo_vm_fault(struct vm_fault *vmf)
 	 * and vm_flags if necessary. The vma parameter is protected
 	 * by mmap_lock in write mode.
 	 */
-	cvma = *vma;
+	memcpy(&cvma, vma, sizeof(cvma));
 	cvma.vm_page_prot = vm_get_page_prot(cvma.vm_flags);
 
 	if (bo->mem.bus.is_iomem) {
