@@ -2,6 +2,11 @@ name: Build kernel
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Kernel branch/ref to build (dispatch from main to share ccache across branches)"
+        required: true
+        default: "main"
 
 permissions:
   contents: read
@@ -11,14 +16,17 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       DISABLE_WRAPPER: "1"
-      CCACHE_MAXSIZE: "2G"
+      CCACHE_MAXSIZE: "3G"
       CCACHE_COMPILERCHECK: content
       CCACHE_SLOPPINESS: time_macros
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_NOHASHDIR: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
 
       - name: Install build dependencies
         id: deps
@@ -29,14 +37,20 @@ jobs:
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
           echo "compiler=$(clang --version | head -n1 | tr -cd 'A-Za-z0-9._-')" >> "$GITHUB_OUTPUT"
 
+      # A rolling ccache key shared by all branches. Ccache hashes the actual
+      # compiler inputs, so defconfig changes only recompile affected files.
+      # Dispatch from main with -f ref=<branch> so the restored/saved cache is
+      # in main's scope, which GitHub exposes to every other branch.
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-${{ hashFiles('arch/arm64/configs/fogos_dev_defconfig') }}
+          key: ${{ runner.os }}-ccache-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-${{ hashFiles('arch/arm64/configs/fogos_dev_defconfig') }}
-            ${{ runner.os }}-${{ steps.deps.outputs.compiler }}
-          max-size: 2G
+            ${{ runner.os }}-ccache-
+            ${{ runner.os }}-${{ steps.deps.outputs.compiler }}-
+          max-size: 3G
+          append-timestamp: false
+          save: ${{ github.ref_name == 'main' }}
 
       - name: Configure kernel
         run: |
@@ -65,7 +79,8 @@ jobs:
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             KCFLAGS=-D__ANDROID_COMMON_KERNEL__ \
-            -j"$(nproc)"
+            -j"$(nproc)" \
+            Image
 
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
