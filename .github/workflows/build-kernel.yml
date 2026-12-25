@@ -80,11 +80,19 @@ jobs:
             CLANG_TRIPLE=aarch64-linux-gnu- \
             KCFLAGS=-D__ANDROID_COMMON_KERNEL__ \
             -j"$(nproc)" \
-            Image
+            Image \
+            dtb.img
 
       - name: Upload kernel Image
         uses: actions/upload-artifact@v4
         with:
           name: kernel-Image
           path: out/arch/arm64/boot/Image
+          if-no-files-found: error
+
+      - name: Upload kernel DTB
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-dtb
+          path: out/arch/arm64/boot/dtb.img
           if-no-files-found: error
