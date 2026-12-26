@@ -1745,7 +1745,7 @@ static int reclaim_pte_range(pmd_t *pmd, unsigned long addr,
 	struct vm_area_struct *vma = walk->private;
 	pte_t *pte, ptent;
 	spinlock_t *ptl;
-	struct page *page;
+	struct page *page, *head;
 	LIST_HEAD(page_list);
 	int isolated;
 
@@ -1764,7 +1764,12 @@ cont:
 		if (!page)
 			continue;
 
-		if (isolate_lru_page(compound_head(page)))
+		/*
+		 * The PTE may map a tail page of a large folio.  LRU lists
+		 * and shrink_folio_list() operate on the folio head.
+		 */
+		head = compound_head(page);
+		if (isolate_lru_page(head))
 			continue;
 
 		/* MADV_FREE clears pte dirty bit and then marks the page
@@ -1774,14 +1779,14 @@ cont:
 		 * it back as PageSwapBacked and skips reclaim. This can cause
 		 * isolated count mismatch.
 		 */
-		if (PageAnon(page) && !PageSwapBacked(page)) {
-			putback_lru_page(page);
+		if (PageAnon(head) && !PageSwapBacked(head)) {
+			putback_lru_page(head);
 			continue;
 		}
 
-		list_add(&page->lru, &page_list);
-		inc_node_page_state(page, NR_ISOLATED_ANON +
-				page_is_file_cache(page));
+		list_add(&head->lru, &page_list);
+		inc_node_page_state(head, NR_ISOLATED_ANON +
+				page_is_file_cache(head));
 		isolated++;
 		if (isolated >= SWAP_CLUSTER_MAX)
 			break;
