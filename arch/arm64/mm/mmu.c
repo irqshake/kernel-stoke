@@ -148,7 +148,7 @@ static void init_pte(pmd_t *pmdp, unsigned long addr, unsigned long end,
 
 	ptep = pte_set_fixmap_offset(pmdp, addr);
 	do {
-		pte_t old_pte = READ_ONCE(*ptep);
+		pte_t old_pte = ptep_get(ptep);
 
 		set_pte(ptep, pfn_pte(__phys_to_pfn(phys), prot));
 
@@ -157,7 +157,7 @@ static void init_pte(pmd_t *pmdp, unsigned long addr, unsigned long end,
 		 * only allow updates to the permission attributes.
 		 */
 		BUG_ON(!pgattr_change_is_safe(pte_val(old_pte),
-					      READ_ONCE(pte_val(*ptep))));
+					      pte_val(ptep_get(ptep))));
 
 		phys += PAGE_SIZE;
 	} while (ptep++, addr += PAGE_SIZE, addr != end);
@@ -1119,7 +1119,7 @@ int kern_addr_valid(unsigned long addr)
 		return pfn_valid(pmd_pfn(pmd));
 
 	ptep = pte_offset_kernel(pmdp, addr);
-	pte = READ_ONCE(*ptep);
+	pte = ptep_get(ptep);
 	if (pte_none(pte))
 		return 0;
 
