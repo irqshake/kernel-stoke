@@ -746,9 +746,14 @@ static inline pte_t pte_advance_pfn(pte_t pte, unsigned long nr)
 #define pte_next_pfn(pte) pte_advance_pfn(pte, 1)
 
 /*
- * Map consecutive pages to a contiguous range of addresses.  Architectures
- * that can map multiple pages can override this, or define pte_next_pfn()
- * and PFN_PTE_SHIFT.
+ * Map consecutive pages to a contiguous range of addresses.
+ *
+ * When nr==1, initial state of pte may be present or not present, and new state
+ * may be present or not present. When nr>1, initial state of all ptes must be
+ * not present, and new state must be present.
+ *
+ * Architectures that can map multiple pages can override this, or define
+ * pte_next_pfn() and PFN_PTE_SHIFT.
  */
 #ifndef set_ptes
 static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
