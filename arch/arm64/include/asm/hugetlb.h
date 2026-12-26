@@ -20,7 +20,7 @@ extern bool arch_hugetlb_migration_supported(struct hstate *h);
 #define __HAVE_ARCH_HUGE_PTEP_GET
 static inline pte_t huge_ptep_get(pte_t *ptep)
 {
-	return ptep_get(ptep);
+	return __ptep_get(ptep);
 }
 
 static inline int is_hugepage_only_range(struct mm_struct *mm,

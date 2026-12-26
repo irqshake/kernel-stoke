@@ -148,16 +148,16 @@ static void init_pte(pmd_t *pmdp, unsigned long addr, unsigned long end,
 
 	ptep = pte_set_fixmap_offset(pmdp, addr);
 	do {
-		pte_t old_pte = ptep_get(ptep);
+		pte_t old_pte = __ptep_get(ptep);
 
-		set_pte(ptep, pfn_pte(__phys_to_pfn(phys), prot));
+		__set_pte(ptep, pfn_pte(__phys_to_pfn(phys), prot));
 
 		/*
 		 * After the PTE entry has been populated once, we
 		 * only allow updates to the permission attributes.
 		 */
 		BUG_ON(!pgattr_change_is_safe(pte_val(old_pte),
-					      pte_val(ptep_get(ptep))));
+					      pte_val(__ptep_get(ptep))));
 
 		phys += PAGE_SIZE;
 	} while (ptep++, addr += PAGE_SIZE, addr != end);
@@ -866,7 +866,7 @@ static void remove_pte_table(pte_t *pte, unsigned long addr,
 			 * but it probably can be removed.
 			 */
 			spin_lock(&init_mm.page_table_lock);
-			pte_clear(&init_mm, addr, pte);
+			__pte_clear(&init_mm, addr, pte);
 			spin_unlock(&init_mm.page_table_lock);
 		} else {
 			/*
@@ -896,7 +896,7 @@ static void remove_pte_table(pte_t *pte, unsigned long addr,
 				 * but it probably can be removed.
 				 */
 				spin_lock(&init_mm.page_table_lock);
-				pte_clear(&init_mm, addr, pte);
+				__pte_clear(&init_mm, addr, pte);
 				spin_unlock(&init_mm.page_table_lock);
 			}
 		}
@@ -1119,7 +1119,7 @@ int kern_addr_valid(unsigned long addr)
 		return pfn_valid(pmd_pfn(pmd));
 
 	ptep = pte_offset_kernel(pmdp, addr);
-	pte = ptep_get(ptep);
+	pte = __ptep_get(ptep);
 	if (pte_none(pte))
 		return 0;
 
@@ -1282,9 +1282,9 @@ void __set_fixmap(enum fixed_addresses idx,
 	ptep = fixmap_pte(addr);
 
 	if (pgprot_val(flags)) {
-		set_pte(ptep, pfn_pte(phys >> PAGE_SHIFT, flags));
+		__set_pte(ptep, pfn_pte(phys >> PAGE_SHIFT, flags));
 	} else {
-		pte_clear(&init_mm, addr, ptep);
+		__pte_clear(&init_mm, addr, ptep);
 		flush_tlb_kernel_range(addr, addr+PAGE_SIZE);
 	}
 }

@@ -770,6 +770,10 @@ static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
 }
 #endif
 
+#ifndef set_pte_at
+#define set_pte_at(mm, addr, ptep, pte) set_ptes(mm, addr, ptep, pte, 1)
+#endif
+
 #ifndef ptep_get
 static inline pte_t ptep_get(pte_t *ptep)
 {
