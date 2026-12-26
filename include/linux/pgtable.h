@@ -9,6 +9,69 @@
 #define PUD_ORDER	(PUD_SHIFT - PAGE_SHIFT)
 
 #ifndef __ASSEMBLY__
+
+#ifndef PFN_PTE_SHIFT
+#define PFN_PTE_SHIFT	PAGE_SHIFT
+#endif
+#ifndef pte_batch_hint
+/**
+ * pte_batch_hint - Number of pages that can be added to batch without scanning.
+ * @ptep: Page table pointer for the entry.
+ * @pte: Page table entry.
+ *
+ * Some architectures know that a set of contiguous ptes all map the same
+ * contiguous memory with the same permissions. In this case, it can provide a
+ * hint to aid pte batching without the core code needing to scan every pte.
+ *
+ * An architecture implementation may ignore the PTE accessed state. Further,
+ * the dirty state must apply atomically to all the PTEs described by the hint.
+ *
+ * May be overridden by the architecture, else pte_batch_hint is always 1.
+ */
+static inline unsigned int pte_batch_hint(pte_t *ptep, pte_t pte)
+{
+	return 1;
+}
+#endif
+
+#ifndef pte_advance_pfn
+static inline pte_t pte_advance_pfn(pte_t pte, unsigned long nr)
+{
+	return __pte(pte_val(pte) + (nr << PFN_PTE_SHIFT));
+}
+#endif
+
+#define pte_next_pfn(pte) pte_advance_pfn(pte, 1)
+
+/*
+ * Map consecutive pages to a contiguous range of addresses.
+ *
+ * When nr==1, initial state of pte may be present or not present, and new state
+ * may be present or not present. When nr>1, initial state of all ptes must be
+ * not present, and new state must be present.
+ *
+ * Architectures that can map multiple pages can override this, or define
+ * pte_next_pfn() and PFN_PTE_SHIFT.
+ */
+#ifndef set_ptes
+static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
+		pte_t *ptep, pte_t pte, unsigned int nr)
+{
+	for (;;) {
+		set_pte_at(mm, addr, ptep, pte);
+		if (--nr == 0)
+			break;
+		ptep++;
+		addr += PAGE_SIZE;
+		pte = pte_next_pfn(pte);
+	}
+}
+#endif
+
+#ifndef set_pte_at
+#define set_pte_at(mm, addr, ptep, pte) set_ptes(mm, addr, ptep, pte, 1)
+#endif
+
 #ifdef CONFIG_MMU
 
 #include <linux/mm_types.h>
@@ -731,68 +794,6 @@ static inline void ptep_modify_prot_commit(struct vm_area_struct *vma,
 #define arch_enter_lazy_mmu_mode()	do {} while (0)
 #define arch_leave_lazy_mmu_mode()	do {} while (0)
 #define arch_flush_lazy_mmu_mode()	do {} while (0)
-#endif
-
-#ifndef PFN_PTE_SHIFT
-#define PFN_PTE_SHIFT	PAGE_SHIFT
-#endif
-#ifndef pte_batch_hint
-/**
- * pte_batch_hint - Number of pages that can be added to batch without scanning.
- * @ptep: Page table pointer for the entry.
- * @pte: Page table entry.
- *
- * Some architectures know that a set of contiguous ptes all map the same
- * contiguous memory with the same permissions. In this case, it can provide a
- * hint to aid pte batching without the core code needing to scan every pte.
- *
- * An architecture implementation may ignore the PTE accessed state. Further,
- * the dirty state must apply atomically to all the PTEs described by the hint.
- *
- * May be overridden by the architecture, else pte_batch_hint is always 1.
- */
-static inline unsigned int pte_batch_hint(pte_t *ptep, pte_t pte)
-{
-	return 1;
-}
-#endif
-
-#ifndef pte_advance_pfn
-static inline pte_t pte_advance_pfn(pte_t pte, unsigned long nr)
-{
-	return __pte(pte_val(pte) + (nr << PFN_PTE_SHIFT));
-}
-#endif
-
-#define pte_next_pfn(pte) pte_advance_pfn(pte, 1)
-
-/*
- * Map consecutive pages to a contiguous range of addresses.
- *
- * When nr==1, initial state of pte may be present or not present, and new state
- * may be present or not present. When nr>1, initial state of all ptes must be
- * not present, and new state must be present.
- *
- * Architectures that can map multiple pages can override this, or define
- * pte_next_pfn() and PFN_PTE_SHIFT.
- */
-#ifndef set_ptes
-static inline void set_ptes(struct mm_struct *mm, unsigned long addr,
-		pte_t *ptep, pte_t pte, unsigned int nr)
-{
-	for (;;) {
-		set_pte_at(mm, addr, ptep, pte);
-		if (--nr == 0)
-			break;
-		ptep++;
-		addr += PAGE_SIZE;
-		pte = pte_next_pfn(pte);
-	}
-}
-#endif
-
-#ifndef set_pte_at
-#define set_pte_at(mm, addr, ptep, pte) set_ptes(mm, addr, ptep, pte, 1)
 #endif
 
 #ifndef ptep_get
