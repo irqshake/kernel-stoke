@@ -929,7 +929,7 @@ extern int kern_addr_valid(unsigned long addr);
 
 
 /*
- * On AArch64, the cache coherency is handled via the set_pte_at() function.
+ * On AArch64, the cache coherency is handled via the set_ptes() function.
  */
 struct vm_fault;
 
