@@ -467,7 +467,7 @@ CONFIG_RANDOMIZE_MODULE_REGION_FULL=y
 #
 # Boot options
 #
-CONFIG_CMDLINE="cgroup_disable=pressure transparent_hugepage=never"
+CONFIG_CMDLINE="cgroup_disable=pressure thp_anon=64K:always"
 # CONFIG_CMDLINE_FROM_BOOTLOADER is not set
 CONFIG_CMDLINE_EXTEND=y
 # CONFIG_CMDLINE_FORCE is not set
