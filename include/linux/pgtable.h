@@ -737,10 +737,14 @@ static inline void ptep_modify_prot_commit(struct vm_area_struct *vma,
 #ifndef PFN_PTE_SHIFT
 #define PFN_PTE_SHIFT	PAGE_SHIFT
 #endif
-static inline pte_t pte_next_pfn(pte_t pte)
+#ifndef pte_advance_pfn
+static inline pte_t pte_advance_pfn(pte_t pte, unsigned long nr)
 {
-	return __pte(pte_val(pte) + (1UL << PFN_PTE_SHIFT));
+	return __pte(pte_val(pte) + (nr << PFN_PTE_SHIFT));
 }
+#endif
+
+#define pte_next_pfn(pte) pte_advance_pfn(pte, 1)
 #endif
 
 /*
