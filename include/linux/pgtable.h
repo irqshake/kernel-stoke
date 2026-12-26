@@ -733,7 +733,6 @@ static inline void ptep_modify_prot_commit(struct vm_area_struct *vma,
 #define arch_flush_lazy_mmu_mode()	do {} while (0)
 #endif
 
-#ifndef pte_next_pfn
 #ifndef PFN_PTE_SHIFT
 #define PFN_PTE_SHIFT	PAGE_SHIFT
 #endif
@@ -745,7 +744,6 @@ static inline pte_t pte_advance_pfn(pte_t pte, unsigned long nr)
 #endif
 
 #define pte_next_pfn(pte) pte_advance_pfn(pte, 1)
-#endif
 
 /*
  * Map consecutive pages to a contiguous range of addresses.  Architectures
