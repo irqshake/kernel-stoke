@@ -65,8 +65,8 @@ static void __page_cache_release(struct page *page)
 
 		lruvec = folio_lruvec_lock_irqsave(page_folio(page), &flags);
 		VM_BUG_ON_PAGE(!PageLRU(page), page);
-		__ClearPageLRU(page);
-		del_page_from_lru_list(page, lruvec, page_off_lru(page));
+		lruvec_del_folio(lruvec, page_folio(page));
+		__clear_page_lru_flags(page);
 		unlock_page_lruvec_irqrestore(lruvec, flags);
 	}
 	/* See comment on PageMlocked in release_pages() */
@@ -870,8 +870,8 @@ void release_pages(struct page **pages, int nr)
 				lock_batch = 0;
 
 			VM_BUG_ON_PAGE(!PageLRU(page), page);
-			__ClearPageLRU(page);
-			del_page_from_lru_list(page, lruvec, page_off_lru(page));
+			lruvec_del_folio(lruvec, page_folio(page));
+			__clear_page_lru_flags(page);
 		}
 
 		/* Clear Active bit in case of parallel mark_page_accessed */
